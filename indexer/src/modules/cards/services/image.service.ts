@@ -7,6 +7,7 @@ import { Collection, Ethscription } from '@/modules/storage/models/db';
 import { optimizePng, PNG_OPTIMIZE_FAST } from '@/utils/png-optimize';
 import { readFile } from 'fs/promises';
 import path from 'path';
+import { siteHost } from '@/utils/site-url';
 
 const PUBLIC_SUPABASE_URL = 'https://oafirqjkcmgmjononxiy.supabase.co';
 const RARITY_TRAIT_MAX_WIDTH_RATIO = 0.6;
@@ -258,7 +259,7 @@ export class ImageService implements OnModuleInit {
 
     ctx.fillStyle = colors.base;
     ctx.font = '400 39px Pizzascript';
-    const urlText = cardText(`mingomart.com/${collection.slug}`);
+    const urlText = cardText(`${siteHost()}/${collection.slug}`);
     ctx.fillText(urlText, collectionNameX, bottomBarPos + 105);
 
     const baseImageUrl = `${PUBLIC_SUPABASE_URL}/storage/v1/object/public/static/images`;

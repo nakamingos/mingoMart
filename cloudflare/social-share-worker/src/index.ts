@@ -16,7 +16,7 @@ function getApiUrl(requestUrl: string): string {
 	if (url.hostname === 'localhost' || url.hostname === '127.0.0.1' || url.hostname.includes('localhost')) {
 		return 'http://localhost:3002';
 	}
-	return 'https://relay.mingomart.com';
+	return 'https://relay.mingomart.nakamingos.io';
 }
 
 // Social media crawler user agents
@@ -64,11 +64,11 @@ export default {
 			return fetchCardFromAPI(routeInfo as { type: 'details' | 'market' | 'collection', params: any }, isTestMode, apiUrl);
 		} else if (routeInfo.type) {
 			// Redirect regular users to the marketplace with the same path
-			return Response.redirect(`https://mingomart.com${url.pathname}`, 302);
+			return Response.redirect(`https://mingomart.nakamingos.io${url.pathname}`, 302);
 		}
 
 		// For unknown paths, redirect to main marketplace site
-		return Response.redirect('https://mingomart.com/', 302);
+		return Response.redirect('https://mingomart.nakamingos.io/', 302);
 	},
 } satisfies ExportedHandler<Env>;
 
@@ -154,7 +154,7 @@ function getRouteUrl(routeInfo: { type: string, params: any }): string {
 /**
  * Fetch HTML card from NestJS API
  */
-async function fetchCardFromAPI(routeInfo: { type: string, params: any }, isTestMode: boolean = false, baseApiUrl: string = 'https://relay.mingomart.com'): Promise<Response> {
+async function fetchCardFromAPI(routeInfo: { type: string, params: any }, isTestMode: boolean = false, baseApiUrl: string = 'https://relay.mingomart.nakamingos.io'): Promise<Response> {
 	try {
 		let apiUrl: string;
 
@@ -211,23 +211,23 @@ async function fetchCardFromAPI(routeInfo: { type: string, params: any }, isTest
 function generateFallbackHTML(routeInfo: { type: string, params: any }): Response {
 	let title = 'Mingo Mart';
 	let description = 'Discover unique digital collectibles on the Mingo Mart marketplace.';
-	let redirectUrl = 'https://mingomart.com/';
+	let redirectUrl = 'https://mingomart.nakamingos.io/';
 
 	switch (routeInfo.type) {
 		case 'details':
 			title = `Digital Collectible | Mingo Mart`;
 			description = `Discover this unique digital collectible on Mingo Mart.`;
-			redirectUrl = `https://mingomart.com/details/${routeInfo.params.hashId}`;
+			redirectUrl = `https://mingomart.nakamingos.io/details/${routeInfo.params.hashId}`;
 			break;
 		case 'collection':
 			title = `${routeInfo.params.slug} Collection | Mingo Mart`;
 			description = `Explore the ${routeInfo.params.slug} collection on Mingo Mart.`;
-			redirectUrl = `https://mingomart.com/${routeInfo.params.slug}`;
+			redirectUrl = `https://mingomart.nakamingos.io/${routeInfo.params.slug}`;
 			break;
 		case 'market':
 			title = `${routeInfo.params.slug} ${routeInfo.params.marketType} | Mingo Mart`;
 			description = `Browse ${routeInfo.params.marketType} in the ${routeInfo.params.slug} collection.`;
-			redirectUrl = `https://mingomart.com/${routeInfo.params.slug}/market/${routeInfo.params.marketType}`;
+			redirectUrl = `https://mingomart.nakamingos.io/${routeInfo.params.slug}/market/${routeInfo.params.marketType}`;
 			break;
 	}
 
@@ -240,18 +240,18 @@ function generateFallbackHTML(routeInfo: { type: string, params: any }): Respons
 
 	<!-- Open Graph / Facebook -->
 	<meta property="og:type" content="website">
-	<meta property="og:url" content="https://mingomart.com${getRouteUrl(routeInfo)}">
+	<meta property="og:url" content="https://mingomart.nakamingos.io${getRouteUrl(routeInfo)}">
 	<meta property="og:title" content="${escapeHtml(title)}">
 	<meta property="og:description" content="${escapeHtml(description)}">
-	<meta property="og:image" content="https://mingomart.com/default-share.png">
+	<meta property="og:image" content="https://mingomart.nakamingos.io/poster.png">
 	<meta property="og:site_name" content="Mingo Mart">
 
 	<!-- Twitter -->
 	<meta name="twitter:card" content="summary_large_image">
-	<meta name="twitter:url" content="https://mingomart.com${getRouteUrl(routeInfo)}">
+	<meta name="twitter:url" content="https://mingomart.nakamingos.io${getRouteUrl(routeInfo)}">
 	<meta name="twitter:title" content="${escapeHtml(title)}">
 	<meta name="twitter:description" content="${escapeHtml(description)}">
-	<meta name="twitter:image" content="https://mingomart.com/default-share.png">
+	<meta name="twitter:image" content="https://mingomart.nakamingos.io/poster.png">
 	<meta name="twitter:site" content="@nomorelabs">
 
 	<!-- Discord -->

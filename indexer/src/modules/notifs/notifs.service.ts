@@ -21,6 +21,7 @@ import {
   ETHSCRIPTIONS_TRANSFER_PROXY_ADDRESS_L1,
   ORDEX_MARKET_ADDRESS_L1,
 } from '@/modules/external-venues/external-venues.constants';
+import { siteUrl } from '@/utils/site-url';
 
 /** Venue contracts that hold items in escrow; an item coming back from one isn't an acquisition. */
 const VENUE_ESCROW_ADDRESSES = [
@@ -127,7 +128,7 @@ export class NotifsService implements OnModuleInit {
     const { ethscription, collection } = ethscriptionData;
 
     const chainId = this.configSvc.chain.chainIdL1;
-    const baseUrl = chainId === 1 ? 'https://mingomart.com' : 'https://sepolia.mingomart.com';
+    const baseUrl = siteUrl(chainId);
 
     const weiValue = BigInt(event.value);
     if (!weiValue) return;

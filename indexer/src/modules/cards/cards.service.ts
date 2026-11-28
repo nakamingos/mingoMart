@@ -3,6 +3,7 @@ import { Injectable, OnModuleInit } from '@nestjs/common';
 import { StorageService } from '@/modules/storage/storage.service';
 import { ImageService } from './services/image.service';
 import { rarityData } from '@/modules/notifs/constants/rarity';
+import { siteUrl } from '@/utils/site-url';
 
 const PUBLIC_SUPABASE_URL = 'https://oafirqjkcmgmjononxiy.supabase.co';
 
@@ -91,7 +92,7 @@ export class CardsService implements OnModuleInit {
         image: imageUrl,
         url: `/details/${hashId}`,
         siteName: 'Mingo Mart',
-        redirectUrl: `https://mingomart.com/details/${hashId}`
+        redirectUrl: `${siteUrl()}/details/${hashId}`
       });
 
     } catch (error) {
@@ -102,7 +103,7 @@ export class CardsService implements OnModuleInit {
 
   async generateEthscriptionCardImageUrl(hashId: string): Promise<string> {
     const data = await this.storageSvc.getEthscriptionWithCollectionAndAttributes(hashId);
-    if (!data) return 'https://mingomart.com/poster.png';
+    if (!data) return `${siteUrl()}/poster.png`;
 
     return this.generateEthscriptionCardImageUrlFromData(hashId, data);
   }
@@ -111,7 +112,7 @@ export class CardsService implements OnModuleInit {
     hashId: string,
     data: Awaited<ReturnType<StorageService['getEthscriptionWithCollectionAndAttributes']>>
   ): Promise<string> {
-    let imageUrl = 'https://mingomart.com/poster.png';
+    let imageUrl = `${siteUrl()}/poster.png`;
     const cacheKey = `details-${hashId}`;
     const cachedUrl = this.getCachedCard(cacheKey);
 
@@ -196,7 +197,7 @@ export class CardsService implements OnModuleInit {
       }
 
       // Generate custom collection social share image
-      let imageUrl = 'https://mingomart.com/poster.png';
+      let imageUrl = `${siteUrl()}/poster.png`;
 
       // Check cache first
       const cacheKey = `collection-${slug}`;
@@ -226,7 +227,7 @@ export class CardsService implements OnModuleInit {
         } catch (error) {
           console.error('Failed to generate collection social share image:', error);
           // Fallback to poster image or default
-          imageUrl = 'https://mingomart.com/poster.png';
+          imageUrl = `${siteUrl()}/poster.png`;
         }
       }
 
@@ -236,7 +237,7 @@ export class CardsService implements OnModuleInit {
         image: imageUrl,
         url: `/${slug}`,
         siteName: 'Mingo Mart',
-        redirectUrl: `https://mingomart.com/${slug}`
+        redirectUrl: `${siteUrl()}/${slug}`
       });
 
     } catch (error) {
@@ -266,7 +267,7 @@ export class CardsService implements OnModuleInit {
 
   <!-- Open Graph / Facebook -->
   <meta property="og:type" content="website">
-  <meta property="og:url" content="https://mingomart.com${data.url}">
+  <meta property="og:url" content="${siteUrl()}${data.url}">
   <meta property="og:title" content="${data.title}">
   <meta property="og:description" content="${data.description}">
   <meta property="og:image" content="${data.image}">
@@ -276,7 +277,7 @@ export class CardsService implements OnModuleInit {
 
   <!-- Twitter -->
   <meta property="twitter:card" content="summary_large_image">
-  <meta property="twitter:url" content="https://mingomart.com${data.url}">
+  <meta property="twitter:url" content="${siteUrl()}${data.url}">
   <meta property="twitter:title" content="${data.title}">
   <meta property="twitter:description" content="${data.description}">
   <meta property="twitter:image" content="${data.image}">
@@ -295,30 +296,30 @@ export class CardsService implements OnModuleInit {
   private generateFallbackHtml(type: string, params: any): string {
     let title = 'Mingo Mart';
     let description = 'Discover unique digital collectibles on Mingo Mart.';
-    let redirectUrl = 'https://mingomart.com/';
+    let redirectUrl = `${siteUrl()}/`;
 
     switch (type) {
       case 'ethscription':
         title = `Digital Collectible | Mingo Mart`;
         description = `Discover this unique digital collectible on Mingo Mart.`;
-        redirectUrl = `https://mingomart.com/details/${params.hashId}`;
+        redirectUrl = `${siteUrl()}/details/${params.hashId}`;
         break;
       case 'collection':
         title = `${params.slug} Collection | Mingo Mart`;
         description = `Explore the ${params.slug} collection on Mingo Mart.`;
-        redirectUrl = `https://mingomart.com/${params.slug}`;
+        redirectUrl = `${siteUrl()}/${params.slug}`;
         break;
       case 'market':
         title = `${params.slug} ${params.marketType} | Mingo Mart`;
         description = `Browse ${params.marketType} in the ${params.slug} collection.`;
-        redirectUrl = `https://mingomart.com/${params.slug}/market/${params.marketType}`;
+        redirectUrl = `${siteUrl()}/${params.slug}/market/${params.marketType}`;
         break;
     }
 
     return this.generateSocialHtml({
       title,
       description,
-      image: 'https://mingomart.com/poster.png',
+      image: `${siteUrl()}/poster.png`,
       url: '/',
       siteName: 'Mingo Mart',
       redirectUrl

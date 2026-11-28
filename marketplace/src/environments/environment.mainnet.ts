@@ -8,7 +8,7 @@ export const environment: Environment = {
   production: true,
   chainId: 1,
 
-  rpcHttpProvider: 'https://eth-mainnet.g.alchemy.com/v2/19IQKn99eagaaRKD-uSOCE1aYEHLSnmL',
+  rpcHttpProvider: 'https://ethereum-rpc.publicnode.com',
   explorerUrl: 'https://etherscan.io',
   externalMarketUrl: 'https://ethscriptions.com',
 
@@ -22,9 +22,9 @@ export const environment: Environment = {
   bridgeAddressL2: '0x26e8fD77346b4B006C5Df61f9706581933560F12'.toLowerCase(),
   auctionHouseAddress: ''.toLowerCase(),
 
-  relayUrl: 'https://relay.mingomart.com',
-  staticUrl: 'https://kcbuycbhynlmsrvoegzp.supabase.co/storage/v1/object/public',
+  relayUrl: 'https://relay.mingomart.nakamingos.io',
+  staticUrl: 'https://oafirqjkcmgmjononxiy.supabase.co/storage/v1/object/public',
 
-  supabaseUrl: 'https://kcbuycbhynlmsrvoegzp.supabase.co',
-  supabaseKey: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImtjYnV5Y2JoeW5sbXNydm9lZ3pwIiwicm9sZSI6ImFub24iLCJpYXQiOjE2ODkyMTMzNTQsImV4cCI6MjAwNDc4OTM1NH0.jUvNzW6jrBPfKg9SvDhW5auqF8y_DKo4tmAmXCwgHAY',
+  supabaseUrl: 'https://oafirqjkcmgmjononxiy.supabase.co',
+  supabaseKey: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im9hZmlycWprY21nbWpvbm9ueGl5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjM3NjkxMjIsImV4cCI6MjA3OTEyOTEyMn0.lbss8jaxkY3TT5fY9D0Gy69oZw9xkIw04CxBPq7HwL4',
 };

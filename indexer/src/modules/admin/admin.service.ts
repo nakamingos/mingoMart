@@ -118,7 +118,8 @@ export class AdminService implements OnModuleInit {
     const transfers = ethscription.ethscription_transfers;
 
     for (const transfer of transfers) {
-      await fetch(`https://relay.mingomart.com/admin/reindex-transaction`, {
+      // This indexer's own endpoint, so it re-indexes on the chain this instance serves
+      await fetch(`http://127.0.0.1:${this.configSvc.port}/admin/reindex-transaction`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
