@@ -1,0 +1,49 @@
+# Mingo Mart relay on one server: indexer + Redis + Caddy (HTTPS).
+#
+#   docker compose up -d --build      start / update
+#   docker compose logs -f indexer    follow the indexer
+#   docker compose down               stop (Redis data is kept in its volume)
+#
+# Secrets live in .env.server next to this file (never committed); see README.md.
+services:
+  indexer:
+    build:
+      context: ..
+    restart: unless-stopped
+    env_file: .env.server
+    environment:
+      NODE_ENV: production
+      NETWORK: mainnet
+      PORT: "3003"
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+    depends_on:
+      - redis
+    volumes:
+      - failed:/app/failed
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis:/data
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - indexer
+
+volumes:
+  redis:
+  failed:
+  caddy_data:
+  caddy_config:

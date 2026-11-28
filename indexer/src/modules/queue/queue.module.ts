@@ -40,8 +40,8 @@ import { BLOCK_PROCESSING_QUEUE, BRIDGE_PROCESSING_QUEUE } from './constants/que
       imports: [AppConfigModule],
       useFactory: async (configService: AppConfigService) => ({
         redis: {
-          host: 'localhost',
-          port: 6379,
+          host: process.env.REDIS_HOST || 'localhost',
+          port: Number(process.env.REDIS_PORT) || 6379,
         },
         prefix: `chain:${configService.chain.chainIdL1}`,
       }),

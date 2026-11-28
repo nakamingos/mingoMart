@@ -1,0 +1,6 @@
+# HTTPS for the relay. Caddy gets and renews the Let's Encrypt certificate itself, so the DNS
+# record must point straight at this server (Cloudflare "DNS only", grey cloud).
+relay.mingomart.nakamingos.io {
+	encode gzip
+	reverse_proxy indexer:3003
+}

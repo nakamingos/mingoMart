@@ -69,6 +69,8 @@ export const validationSchema = Joi.object({
 
   // Optional Notifications
   TELEGRAM_CHAT_ID: Joi.string().optional(),
+  REDIS_HOST: Joi.string().optional(),
+  REDIS_PORT: Joi.number().optional(),
   TELEGRAM_BOT_TOKEN: Joi.string().optional(),
   DISCORD_BOT_TOKEN: Joi.string().optional(),
 

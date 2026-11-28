@@ -1,0 +1,13 @@
+# Never send secrets or local state into the image
+.env
+.env.*
+!.env.example
+!.env.network.example
+node_modules
+dist
+temp
+metadata
+failed
+deploy
+*.log
+.tmp
