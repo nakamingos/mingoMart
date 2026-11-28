@@ -22,6 +22,8 @@ export class Web3Service {
 
   layer: 'L1' | 'L2';
   client: PublicClient<Transport, Chain, ParseAccount<Account>, RpcSchema>;
+  /** Asked for block receipts when `client` returns none (L1 only; may be null). */
+  receiptsBackupClient: PublicClient<Transport, Chain, ParseAccount<Account>, RpcSchema> | null = null;
 
   constructor(
     private readonly evmSvc: EvmService,
@@ -37,6 +39,7 @@ export class Web3Service {
     const service = new Web3Service(this.evmSvc, this.configSvc);
     service.layer = layer;
     service.client = layer === 'L1' ? this.evmSvc.publicClientL1 : this.evmSvc.publicClientL2;
+    service.receiptsBackupClient = layer === 'L1' ? this.evmSvc.publicClientL1Backup : null;
     return service;
   }
 
@@ -76,12 +79,22 @@ export class Web3Service {
     else if (opts.blockHash) params.push(opts.blockHash);
     else params.push('latest');
 
-    const receipts: any = await this.client.request({
-      method: 'eth_getBlockReceipts',
-      params: [...params],
-      id: this.configSvc.chain.chainIdL1,
-      jsonrpc: '2.0',
-    });
+    const request = (client: PublicClient<Transport, Chain, ParseAccount<Account>, RpcSchema>) =>
+      client.request({
+        method: 'eth_getBlockReceipts',
+        params: [...params],
+        id: this.configSvc.chain.chainIdL1,
+        jsonrpc: '2.0',
+      } as any);
+
+    // Public RPCs answer null for blocks older than the receipts they keep; ask the backup then.
+    let receipts: any = await request(this.client);
+    if (!receipts && this.receiptsBackupClient) {
+      receipts = await request(this.receiptsBackupClient);
+    }
+    if (!receipts) {
+      throw new Error(`No receipts for block ${params[0]} from the ${this.layer} RPC${this.receiptsBackupClient ? 's' : ''}`);
+    }
 
     return receipts.map((rec) => {
       return {

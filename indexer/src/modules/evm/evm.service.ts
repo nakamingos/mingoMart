@@ -13,6 +13,11 @@ export class EvmService {
 
   publicClientL1!: PublicClient<Transport, Chain, ParseAccount<Account>, RpcSchema>;
   publicClientL2!: PublicClient<Transport, Chain, ParseAccount<Account>, RpcSchema>;
+  /**
+   * RPC_URL_BACKUP_L1, used only for block receipts the primary no longer has: free public RPCs
+   * keep receipts for recent blocks only, so catching up from further back needs a full node.
+   */
+  publicClientL1Backup: PublicClient<Transport, Chain, ParseAccount<Account>, RpcSchema> | null = null;
   walletClientL2!: WalletClient;
 
   chains: Record<string, Record<number, Chain>> = {
@@ -30,6 +35,7 @@ export class EvmService {
     private readonly configSvc: AppConfigService
   ) {
     this.publicClientL1 = this.createPublicClientL1();
+    this.publicClientL1Backup = this.createPublicClientL1Backup();
     this.publicClientL2 = this.createPublicClientL2();
     this.walletClientL2 = this.createWalletClientL2();
   }
@@ -48,6 +54,13 @@ export class EvmService {
         multicall: true,
       },
     })
+  }
+
+  private createPublicClientL1Backup() {
+    const url = this.configSvc.chain.rpc.l1.backup;
+    if (!url) return null;
+    const chain = this.chains.l1[this.configSvc.chain.chainIdL1];
+    return createPublicClient({ chain, transport: http(url) });
   }
 
   private createPublicClientL2() {
