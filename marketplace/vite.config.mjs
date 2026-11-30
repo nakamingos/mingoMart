@@ -10,12 +10,12 @@ import angular from "@analogjs/vite-plugin-angular";
 import { visualizer } from "rollup-plugin-visualizer";
 import checker from "vite-plugin-checker";
 
-import { environmentSetupPlugin, coinbaseExclusionPlugin, htmlRenamingPlugin, pwaPlugin } from "./vite-plugins";
+import { environmentSetupPlugin, coinbaseExclusionPlugin, htmlRenamingPlugin, pwaPlugin } from "./vite-plugins/index.js";
 
 import fs from "fs";
 
 const packageJson = JSON.parse(
-  fs.readFileSync(resolve(__dirname, "package.json"), "utf-8")
+  fs.readFileSync(resolve(import.meta.dirname, "package.json"), "utf-8")
 );
 
 
@@ -52,40 +52,40 @@ export default defineConfig(({ command, mode }) => {
       envFile: `environment.${mode}.ts`,
       optimization: false,
       sourcemap: true,
-      indexHtml: resolve(__dirname, `src/index.${chainName}.html`),
+      indexHtml: resolve(import.meta.dirname, `src/index.${chainName}.html`),
     },
     "dev-mainnet": {
       envFile: `environment.${mode}.ts`,
       optimization: false,
       sourcemap: true,
-      indexHtml: resolve(__dirname, `src/index.${chainName}.html`),
+      indexHtml: resolve(import.meta.dirname, `src/index.${chainName}.html`),
     },
     "dev-localhost": {
       envFile: `environment.${mode}.ts`,
       optimization: false,
       sourcemap: true,
       // Build entry page (no index.localhost.html): reuse the "(testnet)" one.
-      indexHtml: resolve(__dirname, "src/index.sepolia.html"),
+      indexHtml: resolve(import.meta.dirname, "src/index.sepolia.html"),
     },
     sepolia: {
       outDir: resolve(
-        __dirname,
+        import.meta.dirname,
         `dist/mingo-mart-${mode}_${timestamp}`
       ),
       envFile: `environment.${mode}.ts`,
       optimization: true,
       sourcemap: false,
-      indexHtml: resolve(__dirname, `src/index.${chainName}.html`),
+      indexHtml: resolve(import.meta.dirname, `src/index.${chainName}.html`),
     },
     mainnet: {
       outDir: resolve(
-        __dirname,
+        import.meta.dirname,
         `dist/mingo-mart-${mode}_${timestamp}`
       ),
       envFile: `environment.${mode}.ts`,
       optimization: true,
       sourcemap: false,
-      indexHtml: resolve(__dirname, `src/index.${chainName}.html`),
+      indexHtml: resolve(import.meta.dirname, `src/index.${chainName}.html`),
     },
   };
 
@@ -94,8 +94,8 @@ export default defineConfig(({ command, mode }) => {
 
   // Environment file handling
   const targetEnvFile = currentEnv.envFile || `environment.${mode}.ts`;
-  const sourceEnvPath = resolve(__dirname, `src/environments/${targetEnvFile}`);
-  const destEnvPath = resolve(__dirname, `src/environments/environment.ts`);
+  const sourceEnvPath = resolve(import.meta.dirname, `src/environments/${targetEnvFile}`);
+  const destEnvPath = resolve(import.meta.dirname, `src/environments/environment.ts`);
 
   console.log(`🌍 Environment: ${targetEnvFile} → environment.ts`);
 
@@ -129,16 +129,16 @@ export default defineConfig(({ command, mode }) => {
     resolve: {
       mainFields: ["module", "browser", "main"],
       alias: {
-        "@": resolve(__dirname, "src/app"), // Application source
-        "@scss": resolve(__dirname, "src/scss"), // Styles
-        "@environments": resolve(__dirname, "src/environments"), // Environment configs
+        "@": resolve(import.meta.dirname, "src/app"), // Application source
+        "@scss": resolve(import.meta.dirname, "src/scss"), // Styles
+        "@environments": resolve(import.meta.dirname, "src/environments"), // Environment configs
         "@ng-select/ng-select": resolve(
-          __dirname,
+          import.meta.dirname,
           "node_modules/@ng-select/ng-select"
         ),
-        "ngx-slider": resolve(__dirname, "node_modules/@angular-slider/ngx-slider"),
-        qrcode: resolve(__dirname, "node_modules/qrcode/lib/browser.js"),
-        "tippy.js": resolve(__dirname, "node_modules/tippy.js"),
+        "ngx-slider": resolve(import.meta.dirname, "node_modules/@angular-slider/ngx-slider"),
+        qrcode: resolve(import.meta.dirname, "node_modules/qrcode/lib/browser.js"),
+        "tippy.js": resolve(import.meta.dirname, "node_modules/tippy.js"),
       },
       // WalletConnect compatibility
       conditions: ["import", "module", "browser", "default"],
@@ -176,7 +176,7 @@ export default defineConfig(({ command, mode }) => {
       } : undefined,
       rollupOptions: {
         input: {
-          main: currentEnv.indexHtml || resolve(__dirname, "src/index.html"),
+          main: currentEnv.indexHtml || resolve(import.meta.dirname, "src/index.html"),
         },
         external: [
           'react',
@@ -206,10 +206,12 @@ export default defineConfig(({ command, mode }) => {
       // Angular integration plugin
       angular({
         inlineStylesExtension: "scss",
-        entryFile: resolve(__dirname, "src/main.ts"),
-        tsconfig: resolve(__dirname, "tsconfig.app.json"),
-        workspaceRoot: __dirname,
-        liveReload: true,
+        entryFile: resolve(import.meta.dirname, "src/main.ts"),
+        tsconfig: resolve(import.meta.dirname, "tsconfig.app.json"),
+        workspaceRoot: import.meta.dirname,
+        // Off: with Analog 2.9 and Angular 22, swapping components in place breaks the market page in
+        // development (Angular assertion errors, missing component styles). Saving reloads the page.
+        liveReload: false,
       }),
 
       // Environment setup plugin
@@ -224,8 +226,8 @@ export default defineConfig(({ command, mode }) => {
       // TypeScript type checking plugin
       checker({
         typescript: {
-          root: __dirname,
-          tsconfigPath: resolve(__dirname, "tsconfig.app.json"),
+          root: import.meta.dirname,
+          tsconfigPath: resolve(import.meta.dirname, "tsconfig.app.json"),
         },
         overlay: {
           initialIsOpen: true,
@@ -285,14 +287,13 @@ export default defineConfig(({ command, mode }) => {
         "@coinbase/wallet-sdk",
       ],
       cacheDir: "node_modules/.vite",
-      esbuildOptions: {
-        target: "es2020",
-        define: {
-          global: "globalThis",
+      rolldownOptions: {
+        transform: {
+          target: "es2020",
+          define: {
+            global: "globalThis",
+          },
         },
-        minify: !isDevMode,
-        treeShaking: true,
-        keepNames: false,
       },
     },
   };
