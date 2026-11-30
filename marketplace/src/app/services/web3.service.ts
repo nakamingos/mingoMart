@@ -106,6 +106,9 @@ export class Web3Service {
       enableNetworkSwitch: false,
       enableWalletGuide: false,
       allWallets: "ONLY_MOBILE",
+      // Both load Coinbase telemetry. Also blocked in vite-plugins/coinbase-exclusion.js.
+      enableCoinbase: false,
+      enableBaseAccount: false,
       features: {
         analytics: false
       }

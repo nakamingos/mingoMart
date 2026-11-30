@@ -284,7 +284,10 @@ export default defineConfig(({ command, mode }) => {
         "react-dom",
         "@tanstack/react-query",
         "use-sync-external-store",
+        // Left out of pre-bundling so the Coinbase exclusion plugin can block them in development
         "@coinbase/wallet-sdk",
+        "@coinbase/cdp-sdk",
+        "@base-org/account",
       ],
       cacheDir: "node_modules/.vite",
       rolldownOptions: {

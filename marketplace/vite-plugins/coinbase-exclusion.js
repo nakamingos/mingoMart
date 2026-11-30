@@ -9,10 +9,49 @@
  * - Provides safe stub modules for any references
  * - Transforms code to remove Coinbase dependencies
  * - Logs all exclusion activities for debugging
+ * - Replaces every Coinbase package AppKit can load (including Base Account) with an empty module
+ * - Fails the build if Coinbase's analytics endpoint still ends up in the output
  */
 
-export function coinbaseExclusionPlugin() {
+// Packages that load Coinbase telemetry, matched by package name (and any path inside it)
+const BLOCKED_PACKAGES = /^(@base-org\/account|@coinbase\/(wallet-sdk|cdp-sdk))(\/|$)/;
+const STUB_ID = '\0blocked-coinbase-package';
+const TELEMETRY_HOST = 'cca-lite.coinbase.com';
+
+/** Runs before Vite's own resolver, so blocked packages are never read from node_modules. */
+function blockCoinbasePackages() {
   return {
+    name: 'block-coinbase-packages',
+    enforce: 'pre',
+
+    resolveId(source) {
+      if (BLOCKED_PACKAGES.test(source)) return STUB_ID;
+    },
+
+    load(id) {
+      if (id !== STUB_ID) return;
+      return `
+        export default {};
+        export const createBaseAccountSDK = undefined;
+        export const createCoinbaseWalletSDK = undefined;
+        export const CoinbaseWalletSDK = undefined;
+      `;
+    },
+
+    generateBundle(_options, bundle) {
+      const found = Object.values(bundle)
+        .filter((file) => (file.type === 'chunk' ? file.code : String(file.source)).includes(TELEMETRY_HOST))
+        .map((file) => file.fileName);
+      if (found.length) {
+        this.error(`Coinbase telemetry (${TELEMETRY_HOST}) is in the build output: ${found.join(', ')}. `
+          + 'A dependency probably added a new Coinbase package: block it in vite-plugins/coinbase-exclusion.js.');
+      }
+    },
+  };
+}
+
+export function coinbaseExclusionPlugin() {
+  return [blockCoinbasePackages(), {
     name: 'coinbase-exclusion',
 
     configResolved(config) {
@@ -67,5 +106,5 @@ export function coinbaseExclusionPlugin() {
           .replace(/@coinbase\/wallet-sdk/g, 'coinbase-stub');
       }
     }
-  };
+  }];
 }
