@@ -618,7 +618,7 @@ export class ChatService {
     const key = await window.crypto.subtle.deriveKey(
       {
         name: 'PBKDF2',
-        salt: salt,
+        salt: salt as Uint8Array<ArrayBuffer>,
         iterations: 100000,
         hash: 'SHA-256'
       },
@@ -662,7 +662,7 @@ export class ChatService {
     const key = await window.crypto.subtle.deriveKey(
       {
         name: 'PBKDF2',
-        salt: salt,
+        salt: salt as Uint8Array<ArrayBuffer>,
         iterations: 100000,
         hash: 'SHA-256'
       },

@@ -1,4 +1,4 @@
-import { Injectable } from '@angular/core';
+import { ApplicationRef, inject, Injectable } from '@angular/core';
 
 import { Socket, SocketIoConfig } from 'ngx-socket-io';
 import { shareReplay } from 'rxjs';
@@ -55,7 +55,7 @@ export class SocketService extends Socket {
   // pendingInscriptionShas$ = this.fromEvent<Map<string, string>, 'pendingInscriptionShas'>('pendingInscriptionShas');
 
   constructor() {
-    super(socketConfig);
+    super(socketConfig, inject(ApplicationRef));
   }
 
   /**

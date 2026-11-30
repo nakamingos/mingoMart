@@ -1,4 +1,4 @@
-import { Injectable } from '@angular/core';
+import { ApplicationRef, inject, Injectable } from '@angular/core';
 import { Socket, SocketIoConfig } from 'ngx-socket-io';
 import { shareReplay } from 'rxjs';
 
@@ -29,7 +29,7 @@ export class GasService extends Socket {
   );
 
   constructor() {
-    super(socketConfig);
+    super(socketConfig, inject(ApplicationRef));
   }
 
   connect(callback?: ((err: any) => void) | undefined): this {
