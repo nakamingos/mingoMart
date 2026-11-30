@@ -1,6 +1,6 @@
-import { Pipe, PipeTransform } from '@angular/core';
+import { Pipe, PipeTransform, SecurityContext } from '@angular/core';
 import { marked } from 'marked';
-import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
+import { DomSanitizer } from '@angular/platform-browser';
 
 @Pipe({
   standalone: true,
@@ -15,13 +15,14 @@ export class MarkdownPipe implements PipeTransform {
     });
   }
 
-  transform(value: string): SafeHtml {
+  transform(value: string): string {
     if (!value) return '';
 
     // Convert markdown to HTML and ensure we get a string
     const html = marked.parse(value).toString();
 
-    // Sanitize the HTML to prevent XSS attacks
-    return this.sanitizer.bypassSecurityTrustHtml(html);
+    // Comments come from anyone, and marked keeps raw HTML. Remove scripts, event handlers and
+    // javascript: links. Never use bypassSecurityTrustHtml here: it turns this protection off.
+    return this.sanitizer.sanitize(SecurityContext.HTML, html) ?? '';
   }
 }
