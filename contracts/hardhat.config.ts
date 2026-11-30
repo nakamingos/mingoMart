@@ -1,83 +1,90 @@
-import { HardhatUserConfig } from 'hardhat/config';
+import { configVariable, defineConfig } from 'hardhat/config';
 
-import '@nomicfoundation/hardhat-toolbox';
-import '@openzeppelin/hardhat-upgrades';
-// import 'hardhat-log-remover';
+import hardhatEthers from '@nomicfoundation/hardhat-ethers';
+import hardhatEthersChaiMatchers from '@nomicfoundation/hardhat-ethers-chai-matchers';
+import hardhatKeystore from '@nomicfoundation/hardhat-keystore';
+import hardhatMocha from '@nomicfoundation/hardhat-mocha';
+import hardhatTypechain from '@nomicfoundation/hardhat-typechain';
+import hardhatVerify from '@nomicfoundation/hardhat-verify';
+import hardhatUpgrades from '@openzeppelin/hardhat-upgrades';
 
 import dotenv from 'dotenv';
 dotenv.config();
 
-const config: HardhatUserConfig = {
-  defaultNetwork: 'hardhat',
+// evmVersion is set explicitly: Hardhat 2 always compiled for paris, while Hardhat 3 uses each
+// compiler's own default, which would change the bytecode.
+const settings = {
+  optimizer: { enabled: true, runs: 200 },
+  evmVersion: 'paris',
+};
+
+// Both build profiles use this, so their bytecode is identical. `hardhat run` deploys the default
+// build but `hardhat verify` checks against production, and by default those differ: the
+// auto-generated production profile drops our settings (including evmVersion), and it alone
+// compiles each contract separately (isolated), which changes the metadata hash.
+const buildProfile = {
+  isolated: true,
+  compilers: [
+    { version: '0.8.20', settings },
+    { version: '0.8.28', settings },
+  ],
+};
+
+/**
+ * configVariable() values are read only when a network or verification needs them: from the
+ * encrypted keystore (`npx hardhat keystore set MAINNET_PK`) or from the environment / .env.
+ * Private keys are stored without the 0x prefix.
+ */
+export default defineConfig({
+  plugins: [
+    hardhatEthers,
+    hardhatEthersChaiMatchers,
+    hardhatKeystore,
+    hardhatMocha,
+    hardhatTypechain,
+    hardhatVerify,
+    hardhatUpgrades,
+  ],
   solidity: {
-    compilers: [
-      {
-        version: '0.8.20',
-        settings: {
-          optimizer: {
-            enabled: true,
-            runs: 200,
-          },
-        },
-      },
-      {
-        version: '0.8.28',
-        settings: {
-          optimizer: {
-            enabled: true,
-            runs: 200,
-          },
-        },
-      },
-    ],
+    profiles: {
+      default: buildProfile,
+      production: buildProfile,
+    },
   },
   paths: {
     sources: './contracts/V1MingoMart',
-    tests: './test',
+    // The older tests directly in test/ target contracts outside `sources` and predate Hardhat 3.
+    tests: { mocha: './test/V1MingoMart' },
     cache: './cache',
     artifacts: './artifacts',
   },
+  typechain: {
+    outDir: './typechain-types',
+  },
   networks: {
-    hardhat: {
-      chainId: 1337,
-      // forking: {
-      //   enabled: true,
-      //   url: 'https://eth-mainnet.g.alchemy.com/v2/yPJzT7r3rcFmI4ekjA9S7S1SP688b-au',
-      //   blockNumber: 20452276,
-      // },
+    // In-memory chain used when no --network is given
+    default: { type: 'edr-simulated', chainType: 'l1', chainId: 1337 },
+    // `npx hardhat node`
+    node: { type: 'edr-simulated', chainType: 'l1', chainId: 1337 },
+    // chainId makes Hardhat refuse to send anything if the RPC is for a different chain
+    mainnet: {
+      type: 'http',
+      chainType: 'l1',
+      chainId: 1,
+      url: configVariable('MAINNET_RPC_URL'),
+      accounts: [configVariable('MAINNET_PK', '0x{variable}')],
     },
-    // mainnet: {
-    //   url: 'http://nethermind.public.dappnode:8545',
-    //   chainId: 1,
-    //   from: process.env.MAINNET_ADDRESS as string,
-    //   accounts: [`0x${process.env.MAINNET_PK}`],
-    // },
-    // sepolia: {
-    //   url: 'https://eth-sepolia.g.alchemy.com/v2/OqgMO6w1GkPD6ola3_0kN7ZHHOSA99zS',
-    //   chainId: 11155111,
-    //   from: process.env.SEPOLIA_ADDRESS as string,
-    //   accounts: [`0x${process.env.SEPOLIA_PK}`],
-    // },
-    // magma: {
-    //   url: 'https://turbo.magma-rpc.com',
-    //   chainId: 6969696969,
-    //   from: process.env.SEPOLIA_ADDRESS as string,
-    //   accounts: [`0x${process.env.SEPOLIA_PK}`],
-    // },
+    sepolia: {
+      type: 'http',
+      chainType: 'l1',
+      chainId: 11155111,
+      url: configVariable('SEPOLIA_RPC_URL'),
+      accounts: [configVariable('SEPOLIA_PK', '0x{variable}')],
+    },
   },
-  etherscan: {
-    apiKey: process.env.ETHERSCAN_API_KEY,
-    // customChains: [
-    //   {
-    //     network: 'magma',
-    //     chainId: 6969696969,
-    //     urls: {
-    //       apiURL: 'https://magmascan.org/api/',
-    //       browserURL: "https://magmascan.org",
-    //     }
-    //   }
-    // ]
+  verify: {
+    etherscan: {
+      apiKey: configVariable('ETHERSCAN_API_KEY'),
+    },
   },
-};
-
-export default config;
+});

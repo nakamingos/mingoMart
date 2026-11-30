@@ -26,15 +26,21 @@
  */
 import fs from 'fs';
 import path from 'path';
-import hre, { ethers, upgrades } from 'hardhat';
-import type { MingoMartMarket, Points as PointsContract } from '../typechain-types/contracts/V1MingoMart';
+import hre from 'hardhat';
+import { upgrades as upgradesFor } from '@openzeppelin/hardhat-upgrades';
+import type { MingoMartMarket, Points as PointsContract } from '../typechain-types/index.js';
+
+// One connection for the whole run (--network picks it; in-memory chain by default)
+const connection = await hre.network.create();
+const { ethers } = connection;
+const upgrades = await upgradesFor(hre, connection);
 
 const MARKET = 'contracts/V1MingoMart/MingoMartMarket.sol:MingoMartMarket';
 const POINTS = 'contracts/V1MingoMart/Points.sol:Points';
 const PROXY = 'contracts/V1MingoMart/MingoMartProxy.sol:MingoMartMarketProxy';
 // The implementation's only constructor code is _disableInitializers(), which is the safe pattern.
 const UPGRADE_OPTS = { kind: 'transparent' as const, unsafeAllow: ['constructor' as const] };
-const LOCAL_NETWORKS = new Set(['hardhat', 'localhost']);
+const LOCAL_CHAIN_ID = 1337n;
 
 const delay = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -66,10 +72,12 @@ function check(condition: boolean, message: string) {
 }
 
 async function main() {
-  const network = hre.network.name;
+  const network = connection.networkName;
+  const isInMemory = connection.networkConfig.type === 'edr-simulated';
   const { chainId } = await ethers.provider.getNetwork();
   const [deployer] = await ethers.getSigners();
-  const isLocal = LOCAL_NETWORKS.has(network);
+  // Not by name alone: a `localhost` node on another chain ID (e.g. a mainnet RPC) is not local
+  const isLocal = isInMemory || (network === 'localhost' && chainId === LOCAL_CHAIN_ID);
 
   const existingPoints = envAddress('POINTS_ADDRESS');
   const newOwner = envAddress('NEW_OWNER');
@@ -201,8 +209,8 @@ async function main() {
     },
     points: { address: pointsAddress, deployedHere: deployedPoints },
   };
-  if (network !== 'hardhat') {
-    const dir = path.join(__dirname, '..', 'deployments');
+  if (!isInMemory) {
+    const dir = path.join(import.meta.dirname, '..', 'deployments');
     fs.mkdirSync(dir, { recursive: true });
     const file = path.join(dir, `mingomart-market.${network}.json`);
     fs.writeFileSync(file, JSON.stringify(record, null, 2) + '\n');

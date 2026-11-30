@@ -1,11 +1,16 @@
 import { expect } from "chai";
-import { ethers, upgrades } from "hardhat";
-import { HardhatEthersSigner } from "@nomicfoundation/hardhat-ethers/signers";
-import {
+import hre from "hardhat";
+import type { HardhatEthersSigner } from "@nomicfoundation/hardhat-ethers/types";
+import { upgrades as upgradesFor } from "@openzeppelin/hardhat-upgrades";
+import type {
   MingoMartMarket,
   MockPoints,
   ToggleRejectEtherSeller,
-} from "../typechain-types";
+} from "../../typechain-types/index.js";
+
+const connection = await hre.network.create();
+const { ethers } = connection;
+const upgrades = await upgradesFor(hre, connection);
 
 describe("MingoMartMarket", function () {
   let market: MingoMartMarket;
@@ -286,7 +291,7 @@ describe("MingoMartMarket", function () {
           to: await market.getAddress(),
           data: itemA,
         })
-      ).not.to.be.reverted;
+      ).not.to.revert(ethers);
     });
   });
 
@@ -573,7 +578,7 @@ describe("MingoMartMarket", function () {
         .to.emit(market, "HashBought")
         .withArgs(itemA, priceA, alice.address, bob.address);
       await expect(tx).to.changeEtherBalances(
-        [market, bob],
+        ethers, [market, bob],
         [priceA, -priceA]
       );
 
@@ -600,7 +605,7 @@ describe("MingoMartMarket", function () {
           value: priceA,
         })
       ).to.changeEtherBalances(
-        [market, bob],
+        ethers, [market, bob],
         [priceA, -priceA]
       );
 
@@ -664,7 +669,7 @@ describe("MingoMartMarket", function () {
           value: priceA,
         })
       ).to.changeEtherBalances(
-        [market, bob],
+        ethers, [market, bob],
         [priceA, -priceA]
       );
 
@@ -689,7 +694,7 @@ describe("MingoMartMarket", function () {
           value: priceA,
         })
       ).to.changeEtherBalances(
-        [market, bob],
+        ethers, [market, bob],
         [priceA, -priceA]
       );
 
@@ -1008,7 +1013,7 @@ describe("MingoMartMarket", function () {
 
       await expect(
         seller.withdrawPayments(await market.getAddress())
-      ).to.changeEtherBalances([seller], [priceA]);
+      ).to.changeEtherBalances(ethers, [seller], [priceA]);
 
       expect(await market.pendingWithdrawals(await seller.getAddress())).to.equal(
         0
@@ -1039,7 +1044,7 @@ describe("MingoMartMarket", function () {
 
       await expect(
         seller.withdrawPaymentsTo(await market.getAddress(), alice.address)
-      ).to.changeEtherBalances([alice], [priceA]);
+      ).to.changeEtherBalances(ethers, [alice], [priceA]);
 
       expect(await market.pendingWithdrawals(await seller.getAddress())).to.equal(
         0
