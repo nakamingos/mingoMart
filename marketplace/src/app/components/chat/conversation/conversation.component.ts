@@ -1,4 +1,4 @@
-import { Component, ElementRef, signal, ViewChild } from '@angular/core';
+import { Component, ElementRef, signal, ViewChild, ChangeDetectionStrategy } from '@angular/core';
 import { AsyncPipe, DatePipe, NgTemplateOutlet } from '@angular/common';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 
@@ -38,6 +38,7 @@ import { RouterLink } from '@angular/router';
     AvatarComponent
   ],
   templateUrl: './conversation.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './conversation.component.scss'
 })
 export class ConversationComponent {

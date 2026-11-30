@@ -37,7 +37,7 @@
         <div class="comment-header">
           <a
             class="author"
-            [routerLink]="['/', 'curated', (activeCollection$ | async)?.slug, 'market', 'owned']"
+            [routerLink]="['/', 'curated', $safeNavigationMigration((activeCollection$ | async)?.slug), 'market', 'owned']"
             [queryParams]="{ address: comment.from }">
 
             <app-avatar [address]="comment.from" />

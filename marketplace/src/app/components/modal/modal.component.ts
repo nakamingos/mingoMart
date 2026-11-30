@@ -1,4 +1,4 @@
-import { Component, input } from '@angular/core';
+import { Component, input, ChangeDetectionStrategy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
@@ -11,6 +11,7 @@ import { selectModalById, selectIsModalOpen } from '@/state/modal/modal.selector
 import { closeModal } from '@/state/modal/modal.actions';
 
 @Component({
+  changeDetection: ChangeDetectionStrategy.Eager,
   standalone: true,
   imports: [
     CommonModule

@@ -1,5 +1,5 @@
 
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, ChangeDetectionStrategy } from '@angular/core';
 
 import { environment } from '@environments/environment';
 
@@ -10,6 +10,7 @@ import { WalletAddressDirective } from '@/directives/wallet-address.directive';
   imports: [WalletAddressDirective],
   selector: 'app-footer',
   templateUrl: './footer.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['./footer.component.scss']
 })
 

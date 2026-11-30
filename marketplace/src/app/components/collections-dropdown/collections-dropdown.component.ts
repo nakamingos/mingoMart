@@ -1,4 +1,4 @@
-import { Component } from '@angular/core';
+import { Component, ChangeDetectionStrategy } from '@angular/core';
 import { AsyncPipe, NgTemplateOutlet } from '@angular/common';
 import { ActivatedRoute, Router, RouterModule } from '@angular/router';
 
@@ -23,6 +23,7 @@ import * as appStateActions from '@/state/app/app-state.actions';
   ],
   selector: 'app-collections-dropdown',
   templateUrl: './collections-dropdown.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './collections-dropdown.component.scss'
 })
 export class CollectionsDropdownComponent {

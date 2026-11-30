@@ -1,5 +1,5 @@
 
-import { Component, effect, input, signal, untracked } from '@angular/core';
+import { Component, effect, input, signal, untracked, ChangeDetectionStrategy } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 
 import { Store } from '@ngrx/store';
@@ -19,6 +19,7 @@ import { setActiveSort } from '@/state/market/market-state.actions';
 ],
   selector: 'app-market-sorts',
   templateUrl: './market-sorts.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['./market-sorts.component.scss']
 })
 export class MarketSortsComponent {

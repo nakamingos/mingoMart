@@ -1,4 +1,4 @@
-import { Component, signal } from '@angular/core';
+import { Component, signal, ChangeDetectionStrategy } from '@angular/core';
 import { AsyncPipe, CommonModule } from '@angular/common';
 
 import { Store } from '@ngrx/store';
@@ -27,6 +27,7 @@ import { setChat } from '@/state/chat/chat.actions';
   ],
   selector: 'app-chat',
   templateUrl: './chat.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './chat.component.scss'
 })
 export class ChatComponent {

@@ -1,3 +1,5 @@
+@use '../abstracts/variables' as *;
+
 .ng-select.ng-select-single .ng-select-container .ng-value-container .ng-input {
   top: 0;
   height: 100%;
@@ -57,33 +59,6 @@
 
   .ng-clear-wrapper {
     color: rgba(var(--text-color), 1);
-  }
-
-  .ng-dropdown-panel {
-    background-color: rgba(var(--background), 1);
-    border: .2rem solid rgba(var(--text-color), 1);
-
-    &.ng-select-bottom {
-      border-top: none;
-    }
-
-    .ng-dropdown-panel-items {
-      .ng-option {
-        background: none;
-        color: rgba(var(--text-color), 1);
-
-        &.ng-option-marked,
-        &.ng-option-selected {
-          background: none;
-          color: rgba(var(--highlight-text), 1);
-
-          &.ng-option-selected {
-            background: none;
-            color: rgba(var(--highlight-text), 1);
-          }
-        }
-      }
-    }
   }
 
   &.ng-select-opened {
@@ -146,11 +121,6 @@
       display: none;
     }
 
-    .ng-dropdown-panel {
-      border: none;
-      background-color: rgba(var(--black), 1);
-    }
-
     &.ng-select-focused:not(.ng-select-opened),
     &.active {
       .ng-select-container {
@@ -159,5 +129,80 @@
       }
     }
 
+  }
+}
+
+// The open menu is rendered in an overlay at the end of <body>, outside its select and component,
+// so its styles can't be nested under either. The class is doubled to outrank the default theme.
+// ng-select copies classes on the select to its menu (e.g. .search).
+.ng-dropdown-panel.ng-dropdown-panel {
+  background-color: rgba(var(--background), 1);
+  border: .2rem solid rgba(var(--text-color), 1);
+
+  &.ng-select-bottom {
+    border-top: none;
+  }
+
+  .ng-dropdown-panel-items {
+    .ng-option {
+      background: none;
+      color: rgba(var(--text-color), 1);
+
+      &.ng-option-marked,
+      &.ng-option-selected {
+        background: none;
+        color: rgba(var(--highlight-text), 1);
+
+        &.ng-option-selected {
+          background: none;
+          color: rgba(var(--highlight-text), 1);
+        }
+      }
+    }
+  }
+}
+
+.ng-dropdown-panel.ng-dropdown-panel.search {
+  border: none;
+  background-color: rgba(var(--black), 1);
+}
+
+// Attribute filters (market-filters)
+.ng-dropdown-panel.trait-filter {
+  font-size: 1.4rem;
+  font-weight: 600;
+
+  .trait-option {
+    display: flex;
+    align-items: center;
+    gap: .8rem;
+    min-width: 0;
+  }
+
+  .trait-option-checkbox {
+    display: block;
+    flex: 0 0 .95rem;
+    width: .95rem;
+    height: .95rem;
+    background-color: transparent;
+    border: .16rem solid rgba(var(--text-color), 1);
+  }
+
+  .trait-option-label {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .ng-option.ng-option-selected .trait-option-checkbox {
+    background-color: rgba(var(--highlight-text), 1);
+    border-color: rgba(var(--highlight-text), 1);
+  }
+}
+
+// Recent activity (recent-activity)
+@media (max-width: $mobile) {
+  .ng-dropdown-panel.activity-filter {
+    font-size: 1.4rem;
   }
 }

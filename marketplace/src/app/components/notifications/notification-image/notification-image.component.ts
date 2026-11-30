@@ -1,4 +1,4 @@
-import { Component, effect, input, signal, untracked } from '@angular/core';
+import { Component, effect, input, signal, untracked, ChangeDetectionStrategy } from '@angular/core';
 
 
 import { LazyLoadImageModule } from 'ng-lazyload-image';
@@ -17,6 +17,7 @@ import { environment } from '@environments/environment';
 ],
   selector: 'app-notification-image',
   templateUrl: './notification-image.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['./notification-image.component.scss'],
 })
 export class NotificationImageComponent {

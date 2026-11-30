@@ -1,5 +1,5 @@
 <div class="collection-info-wrapper">
-  <img [src]="'/collections/' + collection()?.slug + '/logo.png'" alt="">
+  <img [src]="'/collections/' + $safeNavigationMigration(collection()?.slug) + '/logo.png'" alt="">
 
   <div class="x-link">
     <a href="https://x.com/nomorelabs" target="_blank">
@@ -14,7 +14,7 @@
 
   <div class="mint-info-wrapper">
     <div>
-      <span class="minted">{{ state().mintProgress | number }}</span>/{{ collection()?.supply | number }} inscribed
+      <span class="minted">{{ state().mintProgress | number }}</span>/{{ $safeNavigationMigration(collection()?.supply) | number }} inscribed
     </div>
 
     <div>

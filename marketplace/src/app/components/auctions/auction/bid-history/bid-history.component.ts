@@ -1,5 +1,5 @@
 
-import { Component, input, output, signal } from '@angular/core';
+import { Component, input, output, signal, ChangeDetectionStrategy } from '@angular/core';
 
 import { Auction, AuctionBid } from '@/models/db';
 
@@ -19,6 +19,7 @@ import { environment } from '@environments/environment';
 ],
   selector: 'app-bid-history',
   templateUrl: './bid-history.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['./bid-history.component.scss']
 })
 

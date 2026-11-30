@@ -1,4 +1,4 @@
-import { Component, input } from '@angular/core';
+import { Component, input, ChangeDetectionStrategy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterModule } from '@angular/router';
 
@@ -30,6 +30,7 @@ import { getExternalEscrowByVenue } from '@/constants/escrow-venues';
   ],
   selector: 'app-item-status',
   templateUrl: './item-status.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['./item-status.component.scss'],
 })
 export class ItemStatusComponent {

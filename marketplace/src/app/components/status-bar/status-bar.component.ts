@@ -1,4 +1,4 @@
-import { Component, effect, input, signal, untracked } from '@angular/core';
+import { Component, effect, input, signal, untracked, ChangeDetectionStrategy } from '@angular/core';
 import { AsyncPipe, DecimalPipe, NgTemplateOutlet } from '@angular/common';
 
 import { Store } from '@ngrx/store';
@@ -32,6 +32,7 @@ import { environment } from '@environments/environment';
     LoggerComponent
   ],
   templateUrl: './status-bar.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './status-bar.component.scss',
 })
 export class StatusBarComponent {

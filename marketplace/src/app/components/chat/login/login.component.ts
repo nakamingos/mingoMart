@@ -1,4 +1,4 @@
-import { Component, ViewChild, ViewChildren, QueryList, ElementRef, AfterViewInit, signal } from '@angular/core';
+import { Component, ViewChild, ViewChildren, QueryList, ElementRef, AfterViewInit, signal, ChangeDetectionStrategy } from '@angular/core';
 import { AsyncPipe, NgTemplateOutlet } from '@angular/common';
 import { ReactiveFormsModule, FormBuilder, FormGroup, FormControl, Validators } from '@angular/forms';
 import { Store } from '@ngrx/store';
@@ -21,6 +21,7 @@ import { map, tap } from 'rxjs/operators';
   ],
   selector: 'app-login',
   templateUrl: './login.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './login.component.scss'
 })
 export class LoginComponent {

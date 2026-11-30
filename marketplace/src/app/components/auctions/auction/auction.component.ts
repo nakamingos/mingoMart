@@ -1,4 +1,4 @@
-import { Component, input, output, signal } from '@angular/core';
+import { Component, input, output, signal, ChangeDetectionStrategy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { RouterModule } from '@angular/router';
@@ -41,6 +41,7 @@ import { upsertNotification } from '@/state/notification/notification.actions';
   ],
   selector: 'app-auction',
   templateUrl: './auction.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['./auction.component.scss']
 })
 

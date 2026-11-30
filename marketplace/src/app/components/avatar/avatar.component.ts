@@ -1,4 +1,4 @@
-import { Component, input, effect, model, untracked } from '@angular/core';
+import { Component, input, effect, model, untracked, ChangeDetectionStrategy } from '@angular/core';
 
 import { LazyLoadImageModule } from 'ng-lazyload-image';
 
@@ -14,6 +14,7 @@ import { environment } from '@environments/environment';
 ],
   selector: 'app-avatar',
   templateUrl: './avatar.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['./avatar.component.scss']
 })
 export class AvatarComponent {

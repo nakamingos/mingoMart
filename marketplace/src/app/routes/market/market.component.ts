@@ -1,4 +1,4 @@
-import { Component, ElementRef, ViewChild } from '@angular/core';
+import { Component, ElementRef, ViewChild, ChangeDetectionStrategy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, RouterModule } from '@angular/router';
 import { FormArray, FormBuilder, FormControl, FormsModule, ReactiveFormsModule } from '@angular/forms';
@@ -69,6 +69,7 @@ const defaultActionState = {
   ],
   selector: 'app-market-item-grid-view',
   templateUrl: './market.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['./market.component.scss']
 })
 

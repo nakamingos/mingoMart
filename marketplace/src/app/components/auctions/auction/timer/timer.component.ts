@@ -1,4 +1,4 @@
-import { Component, input, output, signal, computed, effect, OnDestroy } from '@angular/core';
+import { Component, input, output, signal, computed, effect, OnDestroy, ChangeDetectionStrategy } from '@angular/core';
 
 
 @Component({
@@ -6,6 +6,7 @@ import { Component, input, output, signal, computed, effect, OnDestroy } from '@
   imports: [],
   selector: 'app-timer',
   templateUrl: './timer.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['./timer.component.scss']
 })
 

@@ -1,4 +1,4 @@
-import { Component, Inject, OnInit, signal, DOCUMENT } from '@angular/core';
+import { Component, Inject, OnInit, signal, DOCUMENT, ChangeDetectionStrategy } from '@angular/core';
 
 import { NavigationEnd, NavigationStart, Router, RouterModule } from '@angular/router';
 
@@ -42,6 +42,7 @@ import { environment } from '@environments/environment';
 ],
   selector: 'app-root',
   templateUrl: './app.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['./app.component.scss']
 })
 

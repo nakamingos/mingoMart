@@ -1,4 +1,4 @@
-import { Component, input } from '@angular/core';
+import { Component, input, ChangeDetectionStrategy } from '@angular/core';
 import { AsyncPipe, DecimalPipe, LowerCasePipe, NgTemplateOutlet } from '@angular/common';
 import { ActivatedRoute, RouterModule } from '@angular/router';
 
@@ -32,6 +32,7 @@ import { environment } from '@environments/environment';
   ],
   selector: 'app-market-header',
   templateUrl: './market-header.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['./market-header.component.scss']
 })
 export class MarketHeaderComponent {

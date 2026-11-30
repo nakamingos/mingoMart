@@ -1,4 +1,4 @@
-import { Component, Injectable } from '@angular/core';
+import { Component, Injectable, ChangeDetectionStrategy } from '@angular/core';
 import { CanActivate, Router } from '@angular/router';
 
 import { Observable, filter, map, take } from 'rxjs';
@@ -12,6 +12,7 @@ import { GlobalState } from '@/models/global-state';
 })
 @Component({
   standalone: true,
+  changeDetection: ChangeDetectionStrategy.Eager,
   template: '',
 })
 export class InitialCollectionGuard implements CanActivate {

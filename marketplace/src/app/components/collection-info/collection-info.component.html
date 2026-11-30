@@ -1,9 +1,9 @@
 <div class="collection-info-wrapper">
-  <img [src]="collection()?.image" [style.background-color]="imageBackgroundColor()" alt="{{ collection()?.name }}" />
+  <img [src]="$safeNavigationMigration(collection()?.image)" [style.background-color]="imageBackgroundColor()" alt="{{ collection()?.name }}" />
   <div class="collection-info-content">
     <h1>{{ collection()?.name }}</h1>
     <a
-      [href]="'https://x.com/' + collection()?.twitter"
+      [href]="'https://x.com/' + $safeNavigationMigration(collection()?.twitter)"
       target="_blank">
       &#x40;{{ collection()?.twitter }}
     </a>

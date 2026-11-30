@@ -53,28 +53,8 @@
     }
   }
 
-  .trait-option {
-    display: flex;
-    align-items: center;
-    gap: .8rem;
-    min-width: 0;
-  }
-
-  .trait-option-checkbox {
-    display: block;
-    flex: 0 0 .95rem;
-    width: .95rem;
-    height: .95rem;
-    background-color: transparent;
-    border: .16rem solid rgba(var(--text-color), 1);
-
-    &.selected {
-      background-color: rgba(var(--highlight-text), 1);
-      border-color: rgba(var(--highlight-text), 1);
-    }
-  }
-
-  .trait-option-label,
+  // The options' own styles are in scss/components/_ng-select.scss: the menu opens outside this
+  // component.
   .multi-select-label {
     overflow: hidden;
     text-overflow: ellipsis;
@@ -121,15 +101,6 @@
           .ng-input {
             min-width: 0;
             max-width: calc(100% - 2rem);
-          }
-        }
-      }
-
-      .ng-dropdown-panel {
-        .ng-option.ng-option-selected {
-          .trait-option-checkbox {
-            background-color: rgba(var(--highlight-text), 1);
-            border-color: rgba(var(--highlight-text), 1);
           }
         }
       }

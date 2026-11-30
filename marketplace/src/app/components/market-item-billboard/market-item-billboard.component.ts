@@ -1,4 +1,4 @@
-import { Component, effect, input, signal, untracked } from '@angular/core';
+import { Component, effect, input, signal, untracked, ChangeDetectionStrategy } from '@angular/core';
 
 import { RouterModule } from '@angular/router';
 
@@ -17,6 +17,7 @@ import { EthscriptionService } from '@/services/ethscription.service';
     RouterModule
 ],
   templateUrl: './market-item-billboard.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['./market-item-billboard.component.scss']
 })
 export class MarketItemBillboardComponent {

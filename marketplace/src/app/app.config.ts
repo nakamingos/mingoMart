@@ -1,6 +1,6 @@
 import { isDevMode } from '@angular/core';
 import { RouteReuseStrategy, provideRouter } from '@angular/router';
-import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClient, withXhr } from '@angular/common/http';
 
 import { TimeagoClock, TimeagoDefaultClock, TimeagoDefaultFormatter, TimeagoFormatter } from 'ngx-timeago';
 
@@ -68,7 +68,7 @@ export const config = {
       serialize: false
     }),
     provideRouterStore(),
-    provideHttpClient(),
+    provideHttpClient(withXhr()),
     provideRouter(
       routes,
       // withHashLocation(),

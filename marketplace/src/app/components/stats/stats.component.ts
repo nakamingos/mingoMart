@@ -1,4 +1,4 @@
-import { Component, effect, input } from '@angular/core';
+import { Component, effect, input, ChangeDetectionStrategy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 
 import { toObservable } from '@angular/core/rxjs-interop';
@@ -9,6 +9,7 @@ import { Collection } from '@/models/data.state';
 import { DataService } from '@/services/data.service';
 
 @Component({
+  changeDetection: ChangeDetectionStrategy.Eager,
   standalone: true,
   selector: 'app-stats',
   imports: [

@@ -109,7 +109,7 @@
 
           @if (filtersVisible) {
             <div class="filter-wrapper">
-              <app-market-filters [slug]="(activeCollection$ | async)?.slug" />
+              <app-market-filters [slug]="$safeNavigationMigration((activeCollection$ | async)?.slug)" />
             </div>
           }
 
@@ -123,7 +123,7 @@
               [traitFilters]="(activeTraitFilters$ | async)"
               [marketItemData]="marketItemData.data"
               [slug]="(activeCollection$ | async)?.slug || ''"
-              [defaultBackground]="(activeCollection$ | async)?.defaultBackground"
+              [defaultBackground]="$safeNavigationMigration((activeCollection$ | async)?.defaultBackground)"
               [total]="marketItemData.total"
               [selectAll]="selectAll"
               [walletAddress]="(walletAddress$ | async)"
@@ -186,7 +186,7 @@
                   <input
                     type="number"
                     [id]="item.value.tokenId"
-                    [placeholder]="item.value.listing ? ((item.value.listing?.minValue | weiToEth) + 'Ξ') : 'ETH'"
+                    [placeholder]="item.value.listing ? (($safeNavigationMigration(item.value.listing?.minValue) | weiToEth) + 'Ξ') : 'ETH'"
                     formControlName="listPrice"
                   />
                   @if (selectedMarketItemsFormArray.controls[i].get('listPrice')?.value) {
@@ -313,10 +313,10 @@
               #{{ item.value.tokenId }}
             </span>
             <span class="eth">
-              {{ (item.value.listing?.minValue | weiToEth) | number }}Ξ
+              {{ ($safeNavigationMigration(item.value.listing?.minValue) | weiToEth) | number }}Ξ
             </span>
             <span class="usd">
-              ${{ ((item.value.listing?.minValue | weiToEth) * ((usd$ | async) || 0)) | formatCash }}
+              ${{ (($safeNavigationMigration(item.value.listing?.minValue) | weiToEth) * ((usd$ | async) || 0)) | formatCash }}
             </span>
           </div>
         }

@@ -1,4 +1,4 @@
-import { Component, signal } from '@angular/core';
+import { Component, signal, ChangeDetectionStrategy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, RouterModule } from '@angular/router';
 import { WaIntersectionObserver } from '@ng-web-apis/intersection-observer';
@@ -45,6 +45,7 @@ import * as marketStateSelectors from '@/state/market/market-state.selectors';
   ],
   selector: 'app-index',
   templateUrl: './index.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['./index.component.scss']
 })
 

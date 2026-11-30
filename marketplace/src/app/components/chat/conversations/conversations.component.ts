@@ -1,5 +1,5 @@
 import { AsyncPipe, NgTemplateOutlet } from '@angular/common';
-import { Component, ElementRef, signal, ViewChild } from '@angular/core';
+import { Component, ElementRef, signal, ViewChild, ChangeDetectionStrategy } from '@angular/core';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 
 import { Store } from '@ngrx/store';
@@ -36,6 +36,7 @@ import { NormalizedConversation } from '@/models/chat';
 ],
   selector: 'app-conversations',
   templateUrl: './conversations.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './conversations.component.scss'
 })
 export class ConversationsComponent {

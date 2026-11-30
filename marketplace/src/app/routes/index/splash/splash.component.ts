@@ -1,4 +1,4 @@
-import { Component, ElementRef, input, signal, viewChild } from '@angular/core';
+import { Component, ElementRef, input, signal, viewChild, ChangeDetectionStrategy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Router } from '@angular/router';
 
@@ -27,6 +27,7 @@ import { CollectionInfoComponent } from '@/components/collection-info/collection
     CollectionInfoComponent
   ],
   templateUrl: './splash.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['./splash.component.scss'],
 })
 export class SplashComponent {

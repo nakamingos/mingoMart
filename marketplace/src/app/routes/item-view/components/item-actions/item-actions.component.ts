@@ -1,4 +1,4 @@
-import { Component, ElementRef, input, QueryList, signal, ViewChild, ViewChildren } from '@angular/core';
+import { Component, ElementRef, input, QueryList, signal, ViewChild, ViewChildren, ChangeDetectionStrategy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterModule } from '@angular/router';
 import { FormControl, FormGroup, FormsModule, ReactiveFormsModule } from '@angular/forms';
@@ -48,6 +48,7 @@ interface ActionsState {
   ],
   selector: 'app-item-actions',
   templateUrl: './item-actions.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['./item-actions.component.scss'],
 })
 export class ItemActionsComponent {

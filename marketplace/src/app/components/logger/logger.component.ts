@@ -1,4 +1,4 @@
-import { AfterViewInit, ChangeDetectorRef, Component, ElementRef, viewChild } from '@angular/core';
+import { AfterViewInit, ChangeDetectorRef, Component, ElementRef, viewChild, ChangeDetectionStrategy } from '@angular/core';
 import { DatePipe, LowerCasePipe, AsyncPipe, NgTemplateOutlet } from '@angular/common';
 
 import { TimeagoModule } from 'ngx-timeago';
@@ -20,6 +20,7 @@ import { setLogsActive } from '@/state/indexer-logs/indexer-logs.actions';
   ],
   selector: 'app-logger',
   templateUrl: './logger.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './logger.component.scss'
 })
 export class LoggerComponent implements AfterViewInit {

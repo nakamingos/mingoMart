@@ -1,4 +1,4 @@
-import { Component, effect, input, output, signal, untracked } from '@angular/core';
+import { Component, effect, input, output, signal, untracked, ChangeDetectionStrategy } from '@angular/core';
 
 
 import { LazyLoadImageModule } from 'ng-lazyload-image';
@@ -19,6 +19,7 @@ import { Collection } from '@/models/data.state';
     AuctionComponent
 ],
   templateUrl: './auctions.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['./auctions.component.scss']
 })
 export class AuctionsComponent {

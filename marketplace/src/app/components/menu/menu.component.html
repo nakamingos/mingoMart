@@ -33,11 +33,11 @@
           <div class="button-content">
             <h4>Points Leaderboard</h4>
             <span class="top-points">
-              <div class="value">{{ leaderboard[0]?.points | formatCash }}</div>
+              <div class="value">{{ $safeNavigationMigration(leaderboard[0]?.points) | formatCash }}</div>
               <div class="label">Points</div>
             </span>
             <div class="top-holder">
-              <app-address [address]="leaderboard[0]?.address" />
+              <app-address [address]="$safeNavigationMigration(leaderboard[0]?.address)" />
               <div class="label">#1 Points holder</div>
             </div>
           </div>

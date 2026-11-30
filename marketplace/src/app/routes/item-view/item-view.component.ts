@@ -1,7 +1,7 @@
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, RouterModule } from '@angular/router';
 import { FormsModule, ReactiveFormsModule } from '@angular/forms';
-import { Component, signal } from '@angular/core';
+import { Component, signal, ChangeDetectionStrategy } from '@angular/core';
 
 import { Store } from '@ngrx/store';
 import { LazyLoadImageModule } from 'ng-lazyload-image';
@@ -66,6 +66,7 @@ interface FeaturedTrait {
   ],
   selector: 'app-market-item-view',
   templateUrl: './item-view.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['./item-view.component.scss']
 })
 export class ItemViewComponent {
