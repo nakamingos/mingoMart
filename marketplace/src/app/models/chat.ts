@@ -1,16 +1,16 @@
-import { ConsentState, Identifier, MessageDeliveryStatus, SafeContentTypeId } from '@xmtp/browser-sdk';
+import type { ConsentState, DecodedMessage, Identifier } from '@xmtp/browser-sdk';
 
 export interface NormalizedMessage {
   id: string;
   content: string;
-  contentType: SafeContentTypeId;
+  contentType: DecodedMessage['contentType'];
   timestamp: Date;
   senderInboxId: string;
   self: boolean;
   conversationId: string;
   senderAddress?: string;
   fallback?: string;
-  deliveryStatus?: MessageDeliveryStatus;
+  deliveryStatus?: DecodedMessage['deliveryStatus'];
 }
 
 export type ViewType = 'conversations' | 'conversation' | 'login' | 'disabled';

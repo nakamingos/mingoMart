@@ -3,7 +3,7 @@ import { Observable, of, Subject, merge } from 'rxjs';
 import { share, shareReplay } from 'rxjs/operators';
 
 import { toBytes, WalletClient } from 'viem';
-import { Client, ClientOptions, ConsentState, DecodedMessage, Dm, Group, Identifier, SafeContentTypeId, Signer, SortDirection } from '@xmtp/browser-sdk';
+import { Client, ClientOptions, ConsentState, DecodedMessage, Dm, Identifier, IdentifierKind, LogLevel, Signer, SortDirection } from '@xmtp/browser-sdk';
 
 import { NormalizedConversation, NormalizedConversationWithMessages, NormalizedMessage } from '@/models/chat';
 
@@ -27,7 +27,7 @@ export class ChatService {
   /** XMTP client configuration options */
   private clientOptions: ClientOptions = {
     env: environment.agent.env,
-    loggingLevel: 'off',
+    loggingLevel: LogLevel.Off,
     // structuredLogging: true,
   };
 
@@ -62,6 +62,9 @@ export class ChatService {
       });
 
       if (this.client) {
+        // Newer XMTP clients don't ask the user's other devices for message history on their own.
+        // Signing in shouldn't fail if there is none, or the request fails.
+        await this.client.sendSyncRequest().catch((err) => console.warn('Could not request chat history', err));
         await this.client.preferences.sync();
         await this.client.conversations.sync();
         await this.client.conversations.syncAll();
@@ -86,7 +89,7 @@ export class ChatService {
     try {
       const identifier: Identifier = {
         identifier: address,
-        identifierKind: 'Ethereum',
+        identifierKind: IdentifierKind.Ethereum,
       };
 
       const dbEncryptionKey = await this.getEncryptionKeyWithPasscode(passcode, address);
@@ -462,7 +465,7 @@ export class ChatService {
     try {
       const identifiers: Identifier[] = [{
         identifier: address,
-        identifierKind: 'Ethereum',
+        identifierKind: IdentifierKind.Ethereum,
       }];
       const response = await this.client.canMessage(identifiers);
       return response.get(address) ?? false;
@@ -479,9 +482,9 @@ export class ChatService {
    */
   async createConversation(to: string): Promise<string> {
     try {
-      const conversation = await this.client.conversations.newDmWithIdentifier({
+      const conversation = await this.client.conversations.createDmWithIdentifier({
         identifier: to,
-        identifierKind: 'Ethereum',
+        identifierKind: IdentifierKind.Ethereum,
       });
       return conversation.id;
     } catch (error) {
@@ -543,7 +546,7 @@ export class ChatService {
       const conversation = await this.client.conversations.getConversationById(conversationId);
       if (!conversation) throw new Error('Conversation not found');
 
-      return await conversation.send(message);
+      return await conversation.sendText(message);
     } catch (error) {
       throw error;
     }
@@ -579,7 +582,7 @@ export class ChatService {
       type: 'EOA',
       getIdentifier: () => ({
         identifier: address.toLowerCase(),
-        identifierKind: 'Ethereum',
+        identifierKind: IdentifierKind.Ethereum,
       }),
       signMessage: async (message: string) => {
         const signature = await walletClient.signMessage({

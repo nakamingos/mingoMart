@@ -3167,13 +3167,6 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@fastify/busboy@npm:^2.0.0":
-  version: 2.1.1
-  resolution: "@fastify/busboy@npm:2.1.1"
-  checksum: 10c0/6f8027a8cba7f8f7b736718b013f5a38c0476eea67034c94a0d3c375e2b114366ad4419e6a6fa7ffc2ef9c6d3e0435d76dd584a7a1cbac23962fda7650b579e3
-  languageName: node
-  linkType: hard
-
 "@harperfast/extended-iterable@npm:^1.0.3":
   version: 1.0.5
   resolution: "@harperfast/extended-iterable@npm:1.0.5"
@@ -5210,71 +5203,6 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@protobufjs/aspromise@npm:^1.1.1, @protobufjs/aspromise@npm:^1.1.2":
-  version: 1.1.2
-  resolution: "@protobufjs/aspromise@npm:1.1.2"
-  checksum: 10c0/a83343a468ff5b5ec6bff36fd788a64c839e48a07ff9f4f813564f58caf44d011cd6504ed2147bf34835bd7a7dd2107052af755961c6b098fd8902b4f6500d0f
-  languageName: node
-  linkType: hard
-
-"@protobufjs/base64@npm:^1.1.2":
-  version: 1.1.2
-  resolution: "@protobufjs/base64@npm:1.1.2"
-  checksum: 10c0/eec925e681081af190b8ee231f9bad3101e189abbc182ff279da6b531e7dbd2a56f1f306f37a80b1be9e00aa2d271690d08dcc5f326f71c9eed8546675c8caf6
-  languageName: node
-  linkType: hard
-
-"@protobufjs/codegen@npm:^2.0.5":
-  version: 2.0.5
-  resolution: "@protobufjs/codegen@npm:2.0.5"
-  checksum: 10c0/1b8a2ae56ee60a56e9d205cd4b6072a1503c5069b8ebb905710f974ff0098a0d0700641c137e0a8d98dedf14423156a106a9433695cbf52574810f55000fdcab
-  languageName: node
-  linkType: hard
-
-"@protobufjs/eventemitter@npm:^1.1.1":
-  version: 1.1.1
-  resolution: "@protobufjs/eventemitter@npm:1.1.1"
-  checksum: 10c0/8e06193d4629c5e7c09d4f8c2ddba8fc4dfa739f0149f33a1d901568d35bb7b8b5277a4e8452baf3bdd0b302fd599cf255d193267aa93a0a4747e23cd073c4ac
-  languageName: node
-  linkType: hard
-
-"@protobufjs/fetch@npm:^1.1.1":
-  version: 1.1.1
-  resolution: "@protobufjs/fetch@npm:1.1.1"
-  dependencies:
-    "@protobufjs/aspromise": "npm:^1.1.1"
-  checksum: 10c0/a497ff5433854e8577f0427983ea39b9113b49a8120f94515291d763327061d2c3013e60e24ea436d091dafae01a0f6eb1867e3b1616045d96a31d8b3c646ed4
-  languageName: node
-  linkType: hard
-
-"@protobufjs/float@npm:^1.0.2":
-  version: 1.0.2
-  resolution: "@protobufjs/float@npm:1.0.2"
-  checksum: 10c0/18f2bdede76ffcf0170708af15c9c9db6259b771e6b84c51b06df34a9c339dbbeec267d14ce0bddd20acc142b1d980d983d31434398df7f98eb0c94a0eb79069
-  languageName: node
-  linkType: hard
-
-"@protobufjs/path@npm:^1.1.2":
-  version: 1.1.2
-  resolution: "@protobufjs/path@npm:1.1.2"
-  checksum: 10c0/cece0a938e7f5dfd2fa03f8c14f2f1cf8b0d6e13ac7326ff4c96ea311effd5fb7ae0bba754fbf505312af2e38500250c90e68506b97c02360a43793d88a0d8b4
-  languageName: node
-  linkType: hard
-
-"@protobufjs/pool@npm:^1.1.0":
-  version: 1.1.0
-  resolution: "@protobufjs/pool@npm:1.1.0"
-  checksum: 10c0/eda2718b7f222ac6e6ad36f758a92ef90d26526026a19f4f17f668f45e0306a5bd734def3f48f51f8134ae0978b6262a5c517c08b115a551756d1a3aadfcf038
-  languageName: node
-  linkType: hard
-
-"@protobufjs/utf8@npm:^1.1.1":
-  version: 1.1.2
-  resolution: "@protobufjs/utf8@npm:1.1.2"
-  checksum: 10c0/975c6e2c0319bd50c17531d186b537a88cb4d3205e3ca9297cd842b631d341da0ee3ff16be8656cd2660756dc753b29c8a6a14c0ad8ed602c1f91ddf22e7b3f3
-  languageName: node
-  linkType: hard
-
 "@reown/appkit-adapter-wagmi@npm:^2":
   version: 2.0.0
   resolution: "@reown/appkit-adapter-wagmi@npm:2.0.0"
@@ -7141,7 +7069,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@types/node@npm:*, @types/node@npm:>=10.0.0, @types/node@npm:>=13.7.0, @types/node@npm:^26":
+"@types/node@npm:*, @types/node@npm:>=10.0.0, @types/node@npm:^26":
   version: 26.6.6
   resolution: "@types/node@npm:26.6.6"
   dependencies:
@@ -7814,63 +7742,41 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@xmtp/browser-sdk@npm:^4.0.2":
-  version: 4.1.0
-  resolution: "@xmtp/browser-sdk@npm:4.1.0"
+"@xmtp/browser-sdk@npm:^7.1.0":
+  version: 7.1.0
+  resolution: "@xmtp/browser-sdk@npm:7.1.0"
   dependencies:
-    "@xmtp/content-type-group-updated": "npm:^2.0.2"
-    "@xmtp/content-type-primitives": "npm:^2.0.2"
-    "@xmtp/content-type-text": "npm:^2.0.2"
-    "@xmtp/wasm-bindings": "npm:1.4.0"
-    uuid: "npm:^11.1.0"
-  checksum: 10c0/196f353b25c40db2bb6c5ceedde7fa55c7a81566ee4dff5357896d7f3dfdcbf984b504a2c745c15e74b29f6f251f0525e3d35adccae6c5b8afbf7e33c09cb7ca
+    "@xmtp/content-type-primitives": "npm:3.0.0"
+    "@xmtp/wasm-bindings": "npm:1.11.0"
+  peerDependencies:
+    viem: ">=2"
+  peerDependenciesMeta:
+    viem:
+      optional: true
+  checksum: 10c0/2424e4c35240e6affc23b60c5f74d032adbd38f8b9ba7a6d78126c105c3e8cf689527788568abd16ec18b5b810848d489e88bad16707449aa1edd13a5c7cf79a
   languageName: node
   linkType: hard
 
-"@xmtp/content-type-group-updated@npm:^2.0.2":
-  version: 2.0.2
-  resolution: "@xmtp/content-type-group-updated@npm:2.0.2"
+"@xmtp/content-type-primitives@npm:3.0.0":
+  version: 3.0.0
+  resolution: "@xmtp/content-type-primitives@npm:3.0.0"
   dependencies:
-    "@xmtp/content-type-primitives": "npm:^2.0.2"
-    "@xmtp/proto": "npm:^3.78.0"
-  checksum: 10c0/6a607b04d4ee92e4fbb374b3a347b9183d8e8c290cd3f6999d9480d85e9df7602b8c7f377ac36cf1c97f1cb412a014a0f493e91be8be4daa1c382d2152ccf960
+    "@xmtp/node-bindings": "npm:1.8.0"
+  checksum: 10c0/39da997d446074d992ef1b71f8a365538fbe3a4ccc08a30e3659cf448c2491fa5cf8f05c5d546391c8ec05afe280b05cd7c5d7420fc060e171b28700b9394958
   languageName: node
   linkType: hard
 
-"@xmtp/content-type-primitives@npm:^2.0.2":
-  version: 2.0.2
-  resolution: "@xmtp/content-type-primitives@npm:2.0.2"
-  dependencies:
-    "@xmtp/proto": "npm:^3.78.0"
-  checksum: 10c0/84ea3432e65e7f0483b5f396e1169e47d6f18201085b8f47e0f4e1d80d6573b97716f654acdef0390f2a3de987e6227cdceed99e446a0b60e4a0f116d4f6dded
+"@xmtp/node-bindings@npm:1.8.0":
+  version: 1.8.0
+  resolution: "@xmtp/node-bindings@npm:1.8.0"
+  checksum: 10c0/88ca58d46590b8a47f165998a4463a979eaeda30f30cb1a367bd7b675a6685d0ec2cb731fc2a32a06fac13da413179237305dbe35d54a8272c5ad94d0586d05f
   languageName: node
   linkType: hard
 
-"@xmtp/content-type-text@npm:^2.0.2":
-  version: 2.0.2
-  resolution: "@xmtp/content-type-text@npm:2.0.2"
-  dependencies:
-    "@xmtp/content-type-primitives": "npm:^2.0.2"
-  checksum: 10c0/97676b533a9401cb110c586bd1a1a8ab03d15e66ad2c7f0fa6ed8aaa726cdab4b00d994b63e3743d2e84ac76e102f97149c7abbce3c8e3244cc7a1238d5130c1
-  languageName: node
-  linkType: hard
-
-"@xmtp/proto@npm:^3.78.0":
-  version: 3.86.0
-  resolution: "@xmtp/proto@npm:3.86.0"
-  dependencies:
-    long: "npm:^5.2.0"
-    protobufjs: "npm:^7.0.0"
-    rxjs: "npm:^7.8.0"
-    undici: "npm:^5.8.1"
-  checksum: 10c0/b26dc6db655779fd75163d06a203fce15921d67bdc1a23fd0d3f4a33844b8f21a62d0d870c6d8e56890de8a574901da12849964da36fe81a6fe03b33d44e85b1
-  languageName: node
-  linkType: hard
-
-"@xmtp/wasm-bindings@npm:1.4.0":
-  version: 1.4.0
-  resolution: "@xmtp/wasm-bindings@npm:1.4.0"
-  checksum: 10c0/9044141497745cf31bf3bca0eeed03dd7f7e55bcfd837d0a052f3bda3128427c499276cc721e520080a4031d2e1335df0b80a7b7ece2138c3adc23d6d059079a
+"@xmtp/wasm-bindings@npm:1.11.0":
+  version: 1.11.0
+  resolution: "@xmtp/wasm-bindings@npm:1.11.0"
+  checksum: 10c0/e80d5582dcf1419c4597c76937948ff6b8e3e91ed3472d3063aadb6912b37e0c7b936dd1bb0a321f721932d7eebf0a7b51d1ff7f86363fb1edb46846b058e4e1
   languageName: node
   linkType: hard
 
@@ -9747,7 +9653,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"esbuild@npm:0.28.2":
+"esbuild@npm:0.28.2, esbuild@npm:^0.28.0":
   version: 0.28.2
   resolution: "esbuild@npm:0.28.2"
   dependencies:
@@ -11726,13 +11632,6 @@ __metadata:
   languageName: node
   linkType: hard
 
-"long@npm:^5.2.0, long@npm:^5.3.2":
-  version: 5.3.2
-  resolution: "long@npm:5.3.2"
-  checksum: 10c0/7130fe1cbce2dca06734b35b70d380ca3f70271c7f8852c922a7c62c86c4e35f0c39290565eca7133c625908d40e126ac57c02b1b1a4636b9457d77e1e60b981
-  languageName: node
-  linkType: hard
-
 "lru-cache@npm:^11.0.0, lru-cache@npm:^11.1.0, lru-cache@npm:^11.5.3":
   version: 11.5.3
   resolution: "lru-cache@npm:11.5.3"
@@ -11938,8 +11837,9 @@ __metadata:
     "@types/upng-js": "npm:^2.1.5"
     "@wagmi/connectors": "npm:^8"
     "@wagmi/core": "npm:^3"
-    "@xmtp/browser-sdk": "npm:^4.0.2"
+    "@xmtp/browser-sdk": "npm:^7.1.0"
     animejs: "npm:^4"
+    esbuild: "npm:^0.28.0"
     localforage: "npm:^1.10.0"
     marked: "npm:^18"
     ng-lazyload-image: "npm:^9.1.3"
@@ -13242,25 +13142,6 @@ __metadata:
   languageName: node
   linkType: hard
 
-"protobufjs@npm:^7.0.0":
-  version: 7.6.6
-  resolution: "protobufjs@npm:7.6.6"
-  dependencies:
-    "@protobufjs/aspromise": "npm:^1.1.2"
-    "@protobufjs/base64": "npm:^1.1.2"
-    "@protobufjs/codegen": "npm:^2.0.5"
-    "@protobufjs/eventemitter": "npm:^1.1.1"
-    "@protobufjs/fetch": "npm:^1.1.1"
-    "@protobufjs/float": "npm:^1.0.2"
-    "@protobufjs/path": "npm:^1.1.2"
-    "@protobufjs/pool": "npm:^1.1.0"
-    "@protobufjs/utf8": "npm:^1.1.1"
-    "@types/node": "npm:>=13.7.0"
-    long: "npm:^5.3.2"
-  checksum: 10c0/6c0dc6d4a2801825e39417bc116297d5261c0cf28892a5e28adafc13432331c0cb75603bbe50ad6f2715f3b0a9ce2896591ad6b51fdc8eae2d05b9ac2e4a8ec1
-  languageName: node
-  linkType: hard
-
 "proxy-addr@npm:^2.0.8":
   version: 2.0.8
   resolution: "proxy-addr@npm:2.0.8"
@@ -13863,7 +13744,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"rxjs@npm:7.8.2, rxjs@npm:^7.4.0, rxjs@npm:^7.8.0, rxjs@npm:^7.8.2":
+"rxjs@npm:7.8.2, rxjs@npm:^7.4.0, rxjs@npm:^7.8.2":
   version: 7.8.2
   resolution: "rxjs@npm:7.8.2"
   dependencies:
@@ -15212,15 +15093,6 @@ __metadata:
   languageName: node
   linkType: hard
 
-"undici@npm:^5.8.1":
-  version: 5.29.0
-  resolution: "undici@npm:5.29.0"
-  dependencies:
-    "@fastify/busboy": "npm:^2.0.0"
-  checksum: 10c0/e4e4d631ca54ee0ad82d2e90e7798fa00a106e27e6c880687e445cc2f13b4bc87c5eba2a88c266c3eecffb18f26e227b778412da74a23acc374fca7caccec49b
-  languageName: node
-  linkType: hard
-
 "undici@npm:^8.4.1":
   version: 8.13.1
   resolution: "undici@npm:8.13.1"
@@ -15409,15 +15281,6 @@ __metadata:
   version: 1.0.2
   resolution: "util-deprecate@npm:1.0.2"
   checksum: 10c0/41a5bdd214df2f6c3ecf8622745e4a366c4adced864bc3c833739791aeeeb1838119af7daed4ba36428114b5c67dcda034a79c882e97e43c03e66a4dd7389942
-  languageName: node
-  linkType: hard
-
-"uuid@npm:^11.1.0":
-  version: 11.1.1
-  resolution: "uuid@npm:11.1.1"
-  bin:
-    uuid: dist/esm/bin/uuid
-  checksum: 10c0/9e3af58eba872ece5a5e76f4773a94fc78a0ef2c2444c38dbe6b42f41dadf76c01850fd783604f27986f6195e6286aef064d45987d401b2a33127b98ddf7c0c5
   languageName: node
   linkType: hard
 
