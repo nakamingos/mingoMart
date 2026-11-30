@@ -53,7 +53,6 @@ export default defineConfig({
   },
   paths: {
     sources: './contracts/V1MingoMart',
-    // The older tests directly in test/ target contracts outside `sources` and predate Hardhat 3.
     tests: { mocha: './test/V1MingoMart' },
     cache: './cache',
     artifacts: './artifacts',
