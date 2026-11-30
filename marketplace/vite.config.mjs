@@ -10,7 +10,7 @@ import angular from "@analogjs/vite-plugin-angular";
 import { visualizer } from "rollup-plugin-visualizer";
 import checker from "vite-plugin-checker";
 
-import { environmentSetupPlugin, coinbaseExclusionPlugin, htmlRenamingPlugin, pwaPlugin } from "./vite-plugins/index.js";
+import { environmentSetupPlugin, coinbaseExclusionPlugin, htmlRenamingPlugin, pwaPlugin, zoneAsyncPlugin } from "./vite-plugins/index.js";
 
 import fs from "fs";
 
@@ -214,6 +214,9 @@ export default defineConfig(({ command, mode }) => {
         liveReload: false,
       }),
 
+      // Lets zone.js follow async/await in app code
+      zoneAsyncPlugin(),
+
       // Environment setup plugin
       environmentSetupPlugin(mode),
 
@@ -275,7 +278,6 @@ export default defineConfig(({ command, mode }) => {
         "qrcode",
         "zone.js",
         "@ng-select/ng-select",
-        "@xmtp/proto",
       ],
       exclude: [
         "@xmtp/wasm-bindings",
