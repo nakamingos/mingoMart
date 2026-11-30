@@ -81,6 +81,7 @@ export class ProcessingService implements OnModuleInit {
 
   async readContract(address: string, functionName: string) {
     const data = await this.evmSvc.publicClientL2.readContract({
+      authorizationList: undefined, // required by viem types without strict mode
       address: address as `0x${string}`,
       abi: erc721Abi,
       functionName: functionName as any,

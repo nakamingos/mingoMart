@@ -314,14 +314,14 @@ async function main() {
 
   // 5. Withdraw payment ------------------------------------------------------------------------------------
   console.log('5. Seller withdraws the sale proceeds');
-  const pending = await publicClient.readContract({ address: MARKET, abi: marketAbi, functionName: 'pendingWithdrawals', args: [seller.address] });
+  const pending = await publicClient.readContract({ authorizationList: undefined, address: MARKET, abi: marketAbi, functionName: 'pendingWithdrawals', args: [seller.address] });
   check(pending === parseEther('1'), 'seller has 1 ETH pending (0% fee)', pending.toString());
   const balanceBefore = await publicClient.getBalance({ address: seller.address });
   const withdrawal = await call(seller, 'withdraw', []);
   const balanceAfter = await publicClient.getBalance({ address: seller.address });
   const gas = withdrawal.gasUsed * withdrawal.effectiveGasPrice;
   check(balanceAfter - balanceBefore + gas === parseEther('1'), 'seller received exactly 1 ETH (after gas)');
-  const pendingAfter = await publicClient.readContract({ address: MARKET, abi: marketAbi, functionName: 'pendingWithdrawals', args: [seller.address] });
+  const pendingAfter = await publicClient.readContract({ authorizationList: undefined, address: MARKET, abi: marketAbi, functionName: 'pendingWithdrawals', args: [seller.address] });
   check(pendingAfter === BigInt(0), 'nothing left pending');
 
   // 6. Deposit-and-list B in one transaction, then withdraw it ------------------------------------------------

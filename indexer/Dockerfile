@@ -4,7 +4,7 @@
 #
 # Configuration comes from env vars at runtime (see deploy/docker-compose.yml); no .env file is
 # baked into the image.
-FROM node:26-bookworm
+FROM node:26-trixie
 
 # Node 26 images no longer include Yarn. Yarn 1 only starts the Yarn 4 release in .yarn/releases.
 RUN npm install -g yarn@1.22.22

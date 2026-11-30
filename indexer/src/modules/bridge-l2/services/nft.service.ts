@@ -118,6 +118,7 @@ export class NftService implements OnModuleInit {
 
   async readMarketContract(functionName: string, args: (string | undefined)[]) {
     const data = await this.evmSvc.publicClientL2.readContract({
+      authorizationList: undefined, // required by viem types without strict mode
       address: this.configSvc.chain.contracts.market.l2 as `0x${string}`,
       abi: marketL2,
       functionName: functionName as any,
@@ -128,6 +129,7 @@ export class NftService implements OnModuleInit {
 
   async readTokenContract(functionName: any, args: (string | undefined)[]): Promise<any> {
     const call: any = await this.evmSvc.publicClientL2.readContract({
+      authorizationList: undefined, // required by viem types without strict mode
       address: this.configSvc.chain.contracts.bridge.l2 as `0x${string}`,
       abi: bridgeL2,
       functionName,

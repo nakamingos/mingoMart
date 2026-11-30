@@ -1,4 +1,4 @@
-import { MiddlewareConsumer, Module, RequestMethod } from '@nestjs/common';
+import { MiddlewareConsumer, Module } from '@nestjs/common';
 import { HttpModule } from '@nestjs/axios';
 import { ConditionalModule } from '@nestjs/config';
 
@@ -31,6 +31,7 @@ import { DataService } from '@/modules/shared/services/data.service';
 import { ProcessingService } from '@/modules/processing/processing.service';
 
 import { ApiKeyMiddleware } from '@/middleware/api-key.middleware';
+import { PROTECTED_ROUTES } from '@/middleware/protected-routes';
 import { AppConfigModule } from '@/config/config.module';
 import { CardsModule } from './modules/cards/cards.module';
 
@@ -99,26 +100,6 @@ export class AppModule {
   configure(consumer: MiddlewareConsumer) {
     consumer
       .apply(ApiKeyMiddleware)
-      .forRoutes({
-        path: '/admin/*',
-        method: RequestMethod.ALL
-      },
-      {
-        path: '/ethscriptions/*',
-        method: RequestMethod.POST
-      },
-      {
-        path: '/notifications/*',
-        method: RequestMethod.POST
-      },
-      {
-        path: '/bridge-l1/*',
-        method: RequestMethod.POST
-      },
-      {
-        path: '/queue/*',
-        method: RequestMethod.POST
-      }
-    );
+      .forRoutes(...PROTECTED_ROUTES);
   }
 }

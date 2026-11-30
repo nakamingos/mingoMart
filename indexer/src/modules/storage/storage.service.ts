@@ -1,4 +1,4 @@
-import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
 
@@ -13,16 +13,16 @@ import { AppConfigService } from '@/config/config.service';
 import { isPng, optimizePng, PNG_OPTIMIZE_MAX } from '@/utils/png-optimize';
 
 @Injectable()
-export class StorageService implements OnModuleInit {
+export class StorageService {
 
   supabase: SupabaseClient;
   suffix: string;
 
+  // Set up here rather than in onModuleInit: other services use the client in their own
+  // onModuleInit, and Nest doesn't guarantee which runs first.
   constructor(
     private readonly configSvc: AppConfigService
-  ) {}
-
-  onModuleInit() {
+  ) {
     this.suffix = this.configSvc.chain.chainIdL1 === 1 ? '' : '_sepolia';
 
     this.supabase = createClient(

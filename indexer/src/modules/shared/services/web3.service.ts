@@ -163,6 +163,7 @@ export class Web3Service {
    */
   async getPoints(address: `0x${string}`): Promise<bigint> {
     const points = await this.evmSvc.publicClientL1.readContract({
+      authorizationList: undefined, // required by viem types without strict mode
       address: this.configSvc.contracts.points.l1 as `0x${string}`,
       abi: pointsL1,
       functionName: 'points',
@@ -179,6 +180,7 @@ export class Web3Service {
    */
   async fetchNonce(address: string): Promise<bigint> {
     const nonce = await this.evmSvc.publicClientL1.readContract({
+      authorizationList: undefined, // required by viem types without strict mode
       address: this.configSvc.contracts.bridge.l1 as `0x${string}`,
       abi: bridgeL1,
       functionName: 'expectedNonce',
@@ -193,6 +195,7 @@ export class Web3Service {
 
   async getPunkImage(tokenId: number): Promise<any> {
     const punkImage = await this.evmSvc.publicClientL1.readContract({
+      authorizationList: undefined, // required by viem types without strict mode
       address: '0x6b34e63787610422f723c0ad919f2e07ce976f20' as `0x${string}`,
       abi: [{
         "inputs": [{ "internalType": "uint16", "name": "index", "type": "uint16" }],
@@ -209,6 +212,7 @@ export class Web3Service {
 
   async getPunkAttributes(tokenId: number): Promise<any> {
     const punkAttributes = await this.evmSvc.publicClientL1.readContract({
+      authorizationList: undefined, // required by viem types without strict mode
       address: '0x6b34e63787610422f723c0ad919f2e07ce976f20' as `0x${string}`,
       abi: [{
         "inputs": [{ "internalType": "uint16", "name": "index", "type": "uint16" }],

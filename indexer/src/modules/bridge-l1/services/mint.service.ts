@@ -134,7 +134,7 @@ export class MintService {
       args: [hashId as `0x${string}`]
     });
 
-    const response = await this.evmSvc.publicClientL2.readContract(request);
+    const response = await this.evmSvc.publicClientL2.readContract(request as any);
     return response;
   }
 

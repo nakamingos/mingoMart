@@ -12,8 +12,10 @@ import { AppConfigService } from './config.service';
       load: [configuration],
       validationSchema,
       validationOptions: {
-        allowUnknown: true,
-        abortEarly: true,
+        libraryOptions: {
+          allowUnknown: true,
+          abortEarly: true,
+        },
       },
       envFilePath: [
         `.env`,

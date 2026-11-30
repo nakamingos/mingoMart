@@ -23,7 +23,7 @@ export class IPThrottlerGuard extends ThrottlerGuard {
   private readonly BASE_PENALTY_TIMEOUT = 10 * 1000; // 10 seconds base timeout
   private readonly PENALTY_TIMEOUT_INCREMENT = 20 * 1000; // 20 seconds increment
 
-  private readonly logger = new Logger(IPThrottlerGuard.name);
+  private readonly penaltyLogger = new Logger(IPThrottlerGuard.name);
   private penaltyTimeouts: Map<string, number> = new Map();
   private violationCounts: Map<string, number> = new Map();
   private lastViolationTime: Map<string, number> = new Map();
@@ -82,7 +82,7 @@ export class IPThrottlerGuard extends ThrottlerGuard {
       response.header('Retry-After', String(Math.ceil(timeLeft / 1000)));
       const violations = this.violationCounts.get(ip) || 0;
 
-      this.logger.warn(`⛔ PENALTY ACTIVE: IP ${ip} is in penalty timeout for ${Math.ceil(timeLeft / 1000)} more seconds (Violation count: ${violations})`);
+      this.penaltyLogger.warn(`⛔ PENALTY ACTIVE: IP ${ip} is in penalty timeout for ${Math.ceil(timeLeft / 1000)} more seconds (Violation count: ${violations})`);
 
       throw new HttpException({
         statusCode: HttpStatus.TOO_MANY_REQUESTS,
@@ -100,7 +100,7 @@ export class IPThrottlerGuard extends ThrottlerGuard {
       return result;
     } catch (error) {
       if (error instanceof ThrottlerException) {
-        this.logger.warn(`⛔ RATE LIMIT EXCEEDED: IP ${ip} exceeded limit`);
+        this.penaltyLogger.warn(`⛔ RATE LIMIT EXCEEDED: IP ${ip} exceeded limit`);
 
         const now = Date.now();
         const lastViolationTime = this.lastViolationTime.get(ip) || 0;
@@ -117,7 +117,7 @@ export class IPThrottlerGuard extends ThrottlerGuard {
 
         const penaltyDuration = this.calculatePenaltyDuration(violations);
 
-        this.logger.debug(`Applying ${penaltyDuration/1000} second timeout for violation #${violations} (linear increase)`);
+        this.penaltyLogger.debug(`Applying ${penaltyDuration/1000} second timeout for violation #${violations} (linear increase)`);
         this.applyPenaltyTimeout(ip, penaltyDuration);
 
         const retryAfterSeconds = Math.ceil(penaltyDuration / 1000);
@@ -138,7 +138,7 @@ export class IPThrottlerGuard extends ThrottlerGuard {
         throw error;
       }
 
-      this.logger.error('Unexpected error in throttling:', error);
+      this.penaltyLogger.error('Unexpected error in throttling:', error);
       this.applyPenaltyTimeout(ip, this.BASE_PENALTY_TIMEOUT);
 
       const retryAfterSeconds = Math.ceil(this.BASE_PENALTY_TIMEOUT / 1000);
@@ -165,7 +165,7 @@ export class IPThrottlerGuard extends ThrottlerGuard {
     const expiryTime = Date.now() + duration;
     this.penaltyTimeouts.set(ip, expiryTime);
 
-    this.logger.debug(
+    this.penaltyLogger.debug(
       `Applied penalty timeout for ip ${ip} until ${new Date(expiryTime).toISOString()} ` +
       `(Violation count: ${this.violationCounts.get(ip)}, Duration: ${Math.ceil(duration / 1000)}s)`
     );
@@ -175,7 +175,7 @@ export class IPThrottlerGuard extends ThrottlerGuard {
       // Increment the key version to force a new throttle key after penalty
       const version = (this.keyVersion.get(ip) || 0) + 1;
       this.keyVersion.set(ip, version);
-      this.logger.debug(`Penalty timeout for ip ${ip} has expired - using new throttle key version ${version}`);
+      this.penaltyLogger.debug(`Penalty timeout for ip ${ip} has expired - using new throttle key version ${version}`);
     }, duration);
   }
 
@@ -190,7 +190,7 @@ export class IPThrottlerGuard extends ThrottlerGuard {
     const version = this.keyVersion.get(ip) || 0;
     const key = `ip-throttle-${ip}-v${version}`;
 
-    // this.logger.debug(`Using throttle key: ${key}`);
+    // this.penaltyLogger.debug(`Using throttle key: ${key}`);
     return key;
   }
 

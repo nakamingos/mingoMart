@@ -8,7 +8,7 @@
     "assets": [
       {
         "include": "_static/**/*",
-        "outDir": "dist/src",
+        "outDir": "dist",
         "watchAssets": true
       }
     ]
@@ -21,7 +21,7 @@
         "assets": [
           {
             "include": "_static/**/*",
-            "outDir": "dist/sepolia/src",
+            "outDir": "dist/sepolia",
             "watchAssets": true
           }
         ]
@@ -34,7 +34,7 @@
         "assets": [
           {
             "include": "_static/**/*",
-            "outDir": "dist/mainnet/src",
+            "outDir": "dist/mainnet",
             "watchAssets": true
           }
         ]
