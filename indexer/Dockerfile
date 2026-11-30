@@ -1,7 +1,10 @@
 # Mingo Mart indexer / relay, mainnet build.
 # Configuration comes from env vars at runtime (see deploy/docker-compose.yml); no .env file is
 # baked into the image.
-FROM node:20-bookworm
+FROM node:26-bookworm
+
+# Node 26 images no longer include Yarn
+RUN npm install -g yarn@1.22.22
 
 WORKDIR /app
 
