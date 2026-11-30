@@ -1,5 +1,5 @@
 import { Component, Inject, OnInit, signal, DOCUMENT } from '@angular/core';
-import { CommonModule } from '@angular/common';
+
 import { NavigationEnd, NavigationStart, Router, RouterModule } from '@angular/router';
 
 import { Store } from '@ngrx/store';
@@ -32,16 +32,14 @@ import { environment } from '@environments/environment';
 @Component({
   standalone: true,
   imports: [
-    CommonModule,
     RouterModule,
     WaIntersectionObserver,
-
     MenuComponent,
     HeaderComponent,
     FooterComponent,
     NotificationsComponent,
-    StatusBarComponent,
-  ],
+    StatusBarComponent
+],
   selector: 'app-root',
   templateUrl: './app.component.html',
   styleUrls: ['./app.component.scss']

@@ -1,4 +1,4 @@
-import { CommonModule } from '@angular/common';
+
 import { Component, effect, input, signal, untracked } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 
@@ -14,10 +14,9 @@ import { setActiveSort } from '@/state/market/market-state.actions';
 @Component({
   standalone: true,
   imports: [
-    CommonModule,
     NgSelectModule,
-    FormsModule,
-  ],
+    FormsModule
+],
   selector: 'app-market-sorts',
   templateUrl: './market-sorts.component.html',
   styleUrls: ['./market-sorts.component.scss']

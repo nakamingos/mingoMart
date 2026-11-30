@@ -1,4 +1,4 @@
-import { CommonModule } from '@angular/common';
+
 import { Component, OnInit } from '@angular/core';
 
 import { environment } from '@environments/environment';
@@ -7,7 +7,7 @@ import { WalletAddressDirective } from '@/directives/wallet-address.directive';
 
 @Component({
   standalone: true,
-  imports: [ CommonModule, WalletAddressDirective],
+  imports: [WalletAddressDirective],
   selector: 'app-footer',
   templateUrl: './footer.component.html',
   styleUrls: ['./footer.component.scss']

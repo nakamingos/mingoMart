@@ -1,4 +1,4 @@
-import { CommonModule } from '@angular/common';
+
 import { Component, input, output, signal } from '@angular/core';
 
 import { Auction, AuctionBid } from '@/models/db';
@@ -14,11 +14,9 @@ import { environment } from '@environments/environment';
 @Component({
   standalone: true,
   imports: [
-    CommonModule,
-
     WalletAddressDirective,
     WeiToEthPipe
-  ],
+],
   selector: 'app-bid-history',
   templateUrl: './bid-history.component.html',
   styleUrls: ['./bid-history.component.scss']

@@ -1,5 +1,5 @@
 import { Component, effect, input, signal, untracked } from '@angular/core';
-import { CommonModule } from '@angular/common';
+
 import { RouterModule } from '@angular/router';
 
 import { LazyLoadImageModule } from 'ng-lazyload-image';
@@ -13,10 +13,9 @@ import { EthscriptionService } from '@/services/ethscription.service';
   selector: 'app-market-item-billboard',
   standalone: true,
   imports: [
-    CommonModule,
     LazyLoadImageModule,
     RouterModule
-  ],
+],
   templateUrl: './market-item-billboard.component.html',
   styleUrls: ['./market-item-billboard.component.scss']
 })

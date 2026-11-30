@@ -151,6 +151,10 @@ export default defineConfig(({ command, mode }) => {
     //   "process.env.NODE_ENV": JSON.stringify(mode),
     // },
 
+    // The Angular plugin turns esbuild off unless it is set here, and Vite's minifier (build.minify)
+    // is part of it: without this, production bundles are silently left unminified.
+    esbuild: command === "build" ? {} : undefined,
+
     // Build configuration
     build: {
       outDir: currentEnv.outDir, // Output directory

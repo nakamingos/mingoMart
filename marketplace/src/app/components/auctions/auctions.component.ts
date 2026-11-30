@@ -1,5 +1,5 @@
 import { Component, effect, input, output, signal, untracked } from '@angular/core';
-import { CommonModule } from '@angular/common';
+
 
 import { LazyLoadImageModule } from 'ng-lazyload-image';
 
@@ -15,10 +15,9 @@ import { Collection } from '@/models/data.state';
   selector: 'app-auctions',
   standalone: true,
   imports: [
-    CommonModule,
     LazyLoadImageModule,
     AuctionComponent
-  ],
+],
   templateUrl: './auctions.component.html',
   styleUrls: ['./auctions.component.scss']
 })

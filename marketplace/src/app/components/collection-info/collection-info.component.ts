@@ -1,14 +1,12 @@
 import { Component, input } from '@angular/core';
-import { CommonModule } from '@angular/common';
+
 
 import { Collection } from '@/models/data.state';
 import { normalizeDefaultBackground } from '@/constants/background-color';
 
 @Component({
   standalone: true,
-  imports: [
-    CommonModule,
-  ],
+  imports: [],
   selector: 'app-collection-info',
   templateUrl: './collection-info.component.html',
   styleUrls: ['./collection-info.component.scss']
