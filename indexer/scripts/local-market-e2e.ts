@@ -16,7 +16,7 @@
  *
  * Prerequisites (see indexer/.env.localhost):
  *   anvil --chain-id 1337
- *   (cd contracts && npx hardhat run scripts/deploy-mingomart-market.ts --network localhost)
+ *   (cd contracts && yarn hardhat run scripts/deploy-mingomart-market.ts --network localhost)
  *   supabase start, Redis, and `yarn start:localhost` in indexer/
  *
  * Usage:

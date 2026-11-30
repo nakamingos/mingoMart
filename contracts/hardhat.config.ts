@@ -32,7 +32,7 @@ const buildProfile = {
 
 /**
  * configVariable() values are read only when a network or verification needs them: from the
- * encrypted keystore (`npx hardhat keystore set MAINNET_PK`) or from the environment / .env.
+ * encrypted keystore (`yarn hardhat keystore set MAINNET_PK`) or from the environment / .env.
  * Private keys are stored without the 0x prefix.
  */
 export default defineConfig({
@@ -63,7 +63,7 @@ export default defineConfig({
   networks: {
     // In-memory chain used when no --network is given
     default: { type: 'edr-simulated', chainType: 'l1', chainId: 1337 },
-    // `npx hardhat node`
+    // `yarn hardhat node`
     node: { type: 'edr-simulated', chainType: 'l1', chainId: 1337 },
     // chainId makes Hardhat refuse to send anything if the RPC is for a different chain
     mainnet: {

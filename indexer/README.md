@@ -58,8 +58,8 @@ The indexer implements the complete Ethscriptions Protocol specification, includ
 
 ## Prerequisites
 
-- **Node.js**: v20 or higher
-- **Yarn**: Package manager (preferred over npm)
+- **Node.js**: 26 (`nvm use` reads the repo's `.nvmrc`)
+- **Yarn**: any global Yarn 1.22+, which runs the repo's Yarn 4 release
 - **Redis**: For queue management (required if QUEUE=1)
 - **Supabase**: For data storage and management
 - **Environment Configuration**: Properly configured environment files (see Configuration section)

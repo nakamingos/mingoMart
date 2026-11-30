@@ -1,20 +1,16 @@
 {
   "type": "module",
   "scripts": {
-    "compile": "npx hardhat compile",
+    "compile": "yarn hardhat compile",
     "test": "hardhat test",
-    "verify": "npx hardhat verify --network sepolia",
-    "clean": "npx hardhat clean"
+    "verify": "yarn hardhat verify --network sepolia",
+    "clean": "yarn hardhat clean"
   },
   "dependencies": {
     "@openzeppelin/contracts": "^5.0.0",
     "@openzeppelin/contracts-upgradeable": "^5.0.1",
-    "@zoralabs/core": "^1.0.8",
-    "crypto-js": "^4.2.0",
     "dotenv": "^16.3.1",
-    "merkletreejs": "^0.3.10",
-    "solady": "^0.0.123",
-    "viem": "^1.14.0"
+    "solady": "^0.0.123"
   },
   "devDependencies": {
     "@nomicfoundation/hardhat-ethers": "^4.2.2",
@@ -26,7 +22,6 @@
     "@openzeppelin/hardhat-upgrades": "^4.1.0",
     "@solidstate/contracts": "^0.0.58",
     "@types/chai": "^5.2.3",
-    "@types/crypto-js": "^4.1.2",
     "@types/mocha": "^10.0.10",
     "@types/node": ">=16.0.0",
     "chai": "^6.0.0",

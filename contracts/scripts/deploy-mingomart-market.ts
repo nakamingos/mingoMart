@@ -4,7 +4,7 @@
  * the result.
  *
  * Usage:
- *   npx hardhat run scripts/deploy-mingomart-market.ts --network <network>
+ *   yarn hardhat run scripts/deploy-mingomart-market.ts --network <network>
  *
  * Env (all optional):
  *   POINTS_ADDRESS   Reuse an existing V1MingoMart Points contract instead of deploying one.
@@ -225,12 +225,12 @@ async function main() {
   console.log(`  pointsAddress: '${pointsAddress.toLowerCase()}'`);
   if (!isLocal) {
     console.log('\nVerify with:');
-    console.log(`  npx hardhat verify --network ${network} --contract ${MARKET} ${implementationAddress}`);
+    console.log(`  yarn hardhat verify --network ${network} --contract ${MARKET} ${implementationAddress}`);
     console.log(
-      `  npx hardhat verify --network ${network} --contract ${PROXY} ${marketAddress} ${implementationAddress} ${version} ${pointsAddress}`
+      `  yarn hardhat verify --network ${network} --contract ${PROXY} ${marketAddress} ${implementationAddress} ${version} ${pointsAddress}`
     );
     console.log('  (The ProxyAdmin is created by the proxy; Etherscan usually matches it to OpenZeppelin\'s source.)');
-    if (deployedPoints) console.log(`  npx hardhat verify --network ${network} --contract ${POINTS} ${pointsAddress}`);
+    if (deployedPoints) console.log(`  yarn hardhat verify --network ${network} --contract ${POINTS} ${pointsAddress}`);
   }
 }
 

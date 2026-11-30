@@ -1,14 +1,20 @@
-# Sample Hardhat Project
+# Mingo Mart contracts
 
-This project demonstrates a basic Hardhat use case. It comes with a sample contract, a test for that contract, and a script that deploys that contract.
-
-Try running some of the following tasks:
+Hardhat 3 project. The active contracts are in `contracts/V1MingoMart`.
 
 ```shell
-npx hardhat help
-npx hardhat test
-REPORT_GAS=true
-npx hardhat test
-npx hardhat node
-npx hardhat run scripts/deploy.ts
+yarn install
+yarn hardhat build
+yarn hardhat test
+yarn hardhat node    # local chain (ID 1337) on port 8545
+
+# Practice deploy on an in-memory chain
+yarn hardhat run scripts/deploy-mingomart-market.ts
+```
+
+For real networks, see the comment at the top of `scripts/deploy-mingomart-market.ts` and
+`.env.example`. Keep private keys in Hardhat's encrypted keystore:
+
+```shell
+yarn hardhat keystore set MAINNET_PK
 ```

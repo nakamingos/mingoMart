@@ -28,7 +28,6 @@ An Angular-based frontend application that provides an interface for:
   - Notifications system
 
 - **Technical Features**:
-  - IPFS integration for content storage
   - Progressive Web App (PWA) support
   - GraphQL integration
   - State management system
@@ -86,11 +85,10 @@ Contains the database schema and configuration for the project's PostgreSQL data
 ## Getting Started
 
 ### Prerequisites
-- Node.js (v20 or higher)
-- Yarn package manager
+- Node.js 26 (`nvm use` reads `.nvmrc`)
+- Yarn: any global Yarn 1.22+ (`npm install -g yarn`). It runs the Yarn 4 release in `.yarn/releases`.
 - Redis (for indexer)
 - Supabase (for data storage)
-- IPFS (for content storage)
 
 ### Development Setup
 
@@ -122,7 +120,7 @@ Contains the database schema and configuration for the project's PostgreSQL data
 
    # Indexer
    cd ../indexer
-   yarn start:dev
+   yarn start:mainnet # or yarn start:sepolia, yarn start:localhost
    ```
 
 ## Deployment
@@ -132,22 +130,20 @@ Each component has its own deployment process:
 ### Marketplace
 ```bash
 cd marketplace
-yarn build
-# Deploy to your hosting service
+yarn wrangler login        # once
+yarn deploy:pages preview  # preview URL
+yarn deploy:pages          # production (Cloudflare Pages)
 ```
 
 ### Contracts
 ```bash
 cd contracts
-yarn hardhat deploy --network <network>
+DEPLOY_CONFIRM=<network> yarn hardhat run --network <network> scripts/deploy-mingomart-market.ts
 ```
+See the comment at the top of the script for its options, and `contracts/.env.example` for keys.
 
 ### Indexer
-```bash
-cd indexer
-yarn build
-yarn engage
-```
+Runs with Docker Compose on a server. See [indexer/deploy/README.md](indexer/deploy/README.md).
 
 ## Contributing
 
