@@ -1,7 +1,7 @@
 import { Component, ElementRef, Input, OnChanges, SimpleChanges, ChangeDetectionStrategy } from '@angular/core';
 
 
-import anime from 'animejs';
+import { createTimeline, cubicBezier } from 'animejs';
 
 @Component({
   selector: 'app-slideout',
@@ -24,12 +24,10 @@ export class SlideoutComponent implements OnChanges {
   ) {}
 
   ngOnChanges(changes: SimpleChanges): void {
-    anime.timeline({
-      easing: 'cubicBezier(0.785, 0.135, 0.15, 0.86)',
-      duration: 400,
-    }).add({
-      targets: this.el?.nativeElement,
-      translateX: this.active ? '0' : '100%',
+    createTimeline({
+      defaults: { ease: cubicBezier(0.785, 0.135, 0.15, 0.86), duration: 400 },
+    }).add(this.el?.nativeElement ?? [], {
+      translateX: this.active ? '0%' : '100%',
     });
   }
 }

@@ -30,7 +30,7 @@ import { FormatCashPipe } from '@/pipes/format-cash.pipe';
 
 import { BehaviorSubject, combineLatest, from, map, of, switchMap, tap } from 'rxjs';
 
-import anime from 'animejs';
+import { createTimeline, cubicBezier, Timeline } from 'animejs';
 
 import { environment } from '@environments/environment';
 
@@ -106,7 +106,7 @@ export class MenuComponent {
     listed: 0,
   };
 
-  menuTimeline!: anime.AnimeTimelineInstance;
+  menuTimeline!: Timeline;
   menuSeen = signal(false);
 
   isStandaloneMarket = environment.standalone;
@@ -122,27 +122,26 @@ export class MenuComponent {
           switchMap((menuNav) => {
             if (active) this.menuSeen.set(active);
 
-            this.menuTimeline = anime.timeline({
-              easing: 'cubicBezier(0.85, 0, 0.30, 1.01)',
-              duration: 400,
-            }).add({
-              targets: this.el?.nativeElement,
-              translateX: active ? '0' : '100%',
-            }).add({
-              targets: this.menuMain?.nativeElement,
-              opacity: menuNav === 'main' ? 1 : 0,
-              translateX: menuNav === 'main' ? '0' : '100%',
-            }, '-=400').add({
-              targets: this.menuLeaderboard?.nativeElement,
-              opacity: menuNav === 'leaderboard' ? 1 : 0,
-              translateX: menuNav === 'leaderboard' ? '0' : '100%',
-            }, '-=400').add({
-              targets: this.menuCurated?.nativeElement,
-              opacity: menuNav === 'curated' ? 1 : 0,
-              translateX: menuNav === 'curated' ? '0' : '100%',
-            }, '-=400');
+            const timeline = createTimeline({
+              defaults: { ease: cubicBezier(0.85, 0, 0.30, 1.01), duration: 400 },
+            });
+            this.menuTimeline = timeline;
 
-            return from(this.menuTimeline.finished);
+            // The views may not exist yet, which animejs accepts as an empty target list
+            timeline.add(this.el?.nativeElement ?? [], {
+              translateX: active ? '0%' : '100%',
+            });
+            const panels = [
+              { name: 'main', panel: this.menuMain },
+              { name: 'leaderboard', panel: this.menuLeaderboard },
+              { name: 'curated', panel: this.menuCurated },
+            ];
+            panels.forEach(({ name, panel }) => timeline.add(panel?.nativeElement ?? [], {
+              opacity: menuNav === name ? 1 : 0,
+              translateX: menuNav === name ? '0%' : '100%',
+            }, '-=400'));
+
+            return from(new Promise<void>((resolve) => timeline.then(() => resolve())));
           })
         );
       }),
