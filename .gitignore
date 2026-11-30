@@ -10,3 +10,7 @@ Archive.zip
 
 *.zip
 supabase/snippets/
+
+# Yarn 4: commit only the shared release at the repo root
+**/.yarn/*
+!/.yarn/releases

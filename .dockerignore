@@ -1,0 +1,19 @@
+# The only image built from here is the indexer (indexer/Dockerfile). Leave everything out except
+# what it needs, so secrets and other projects can't end up in the image.
+*
+!.yarnrc.yml
+!.yarn/releases
+!indexer
+
+# Never send secrets or local state into the image
+**/.env
+**/.env.*
+indexer/.yarn
+indexer/.tmp
+indexer/node_modules
+indexer/dist
+indexer/temp
+indexer/metadata
+indexer/failed
+indexer/deploy
+**/*.log

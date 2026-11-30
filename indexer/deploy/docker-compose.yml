@@ -8,7 +8,9 @@
 services:
   indexer:
     build:
-      context: ..
+      # The repo root, for the shared Yarn release; /.dockerignore limits what is sent
+      context: ../..
+      dockerfile: indexer/Dockerfile
     restart: unless-stopped
     env_file: .env.server
     environment:
@@ -20,7 +22,7 @@ services:
     depends_on:
       - redis
     volumes:
-      - failed:/app/failed
+      - failed:/app/indexer/failed
 
   redis:
     image: redis:7-alpine
