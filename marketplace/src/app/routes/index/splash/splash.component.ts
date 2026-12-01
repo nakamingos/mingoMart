@@ -5,7 +5,7 @@ import { Router } from '@angular/router';
 import { Store } from '@ngrx/store';
 import { LazyImageModule } from '@/modules/lazy-image.module';
 import { toObservable } from '@angular/core/rxjs-interop';
-import { combineLatest, from, of, shareReplay, startWith, switchMap, tap } from 'rxjs';
+import { combineLatest, distinctUntilChanged, from, Observable, of, shareReplay, startWith, switchMap, tap } from 'rxjs';
 
 import { Collection } from '@/models/data.state';
 import { SplashImage } from '@/models/image.model';
@@ -40,6 +40,7 @@ export class SplashComponent {
   Array = Array;
 
   readonly IMAGE_LIMIT = 9;
+  readonly MAX_PARALLEL_IMAGES = 5;
   readonly MAX_IMAGE_SIZE = 2000;
   readonly defaultImage = { src: '/loadingmingo.gif', type: 'loading' };
   readonly defaultImages: SplashImage[] = Array(this.IMAGE_LIMIT).fill(this.defaultImage);
@@ -57,16 +58,29 @@ export class SplashComponent {
 
   centerImage = signal<string | null | undefined>(null);
 
-  // Separate observable for base images that only updates when collection changes
+  /** The collection's own images and whose they are, without any mint or auction image. */
+  private banner: { slug?: string; images: SplashImage[] } = { images: [] };
+
+  // Separate observable for base images that only reloads when the previews change, not on every
+  // collection update. Emits as each image is ready.
   private baseImages$ = this.collection$.pipe(
-    // tap((collection) => console.log('SplashComponent baseImages$', collection)),
+    distinctUntilChanged((a, b) =>
+      a?.slug === b?.slug
+      && a?.previews === b?.previews
+      && a?.hasTransparentImages === b?.hasTransparentImages
+    ),
     switchMap((collection) => {
-      if (!collection) return of(this.defaultImages);
+      // New previews for the same collection replace its images one by one. Another collection
+      // starts from placeholders, so it never shows the previous one's images.
+      const current = collection?.slug === this.banner.slug ? this.banner.images : [];
+      this.banner = { slug: collection?.slug, images: current };
 
-      const previews = collection.previews?.filter((preview) => !!preview.sha);
-      if (!previews?.length) return of(this.defaultImages);
+      const previews = collection?.previews?.filter((preview) => !!preview.sha);
+      if (!collection || !previews?.length) return of(this.defaultImages);
 
-      return from(this.createDefaultImageArray(previews, collection.slug));
+      return this.loadBanner(collection, previews, current).pipe(
+        tap((images) => this.banner.images = images)
+      );
     }),
     tap((images) => this.currentImages.set(images)),
     shareReplay({ bufferSize: 1, refCount: true }) // Cache the result so it doesn't recompute unnecessarily
@@ -143,77 +157,93 @@ export class SplashComponent {
   }
 
   /**
-   * Creates an array of processed images from collection preview items
+   * Loads the banner's images, emitting the whole row each time one is ready. Unsubscribing
+   * cancels the remaining requests and retries.
    *
-   * @param previews - Collection preview items identifying the images to fetch and process
-   * @returns Promise that resolves when image processing is complete
+   * @param collection - The collection the previews belong to
+   * @param previews - Preview items to choose from. If one fails, the next unused one is tried.
+   * @param current - Images to keep showing until their replacements are ready
    */
-  private async createDefaultImageArray(previews: MarketItem[], slug: string): Promise<SplashImage[]> {
-    if (!previews?.length) return [];
+  private loadBanner(
+    collection: Collection,
+    previews: MarketItem[],
+    current: SplashImage[]
+  ): Observable<SplashImage[]> {
+    return new Observable((subscriber) => {
+      const controller = new AbortController();
+      const { signal } = controller;
 
-    const imageArray = [...this.defaultImages];
-    let validImages = 0;
-    let currentIndex = 0;
+      // A collection with fewer previews than the limit gets a shorter row, centered by the wrapper
+      const slotCount = Math.min(this.IMAGE_LIMIT, previews.length);
+      let images = Array.from({ length: slotCount }, (_, slot) => current[slot] ?? this.defaultImage as SplashImage);
+      subscriber.next(images);
 
-    // Keep processing until we have 9 valid images or run out of SHAs
-    while (validImages < this.IMAGE_LIMIT && currentIndex < previews.length) {
-      // Process next batch of images in parallel
-      const batchSize = Math.min(5, previews.length - currentIndex);
-      const batchPromises = previews.slice(currentIndex, currentIndex + batchSize).map(async (preview) => {
-        const sha = preview.sha;
+      let nextSlot = 0;
+      let nextPreview = 0;
 
-        try {
-          const image = await this.fetchPreviewImage(sha);
+      const fillSlots = async (): Promise<void> => {
+        while (nextSlot < slotCount) {
+          const slot = nextSlot++;
 
-          let base64 = null;
-          let type: SplashImage['type'] = 'gray';
-          if (image.byteLength > this.MAX_IMAGE_SIZE) {
-            base64 = this.pixelArtSvc.stripColorsToPngDataUri(image, slug);
-          } else {
-            const pixels = await this.pixelArtSvc.processPixelArtImage(image);
-            const svg = this.pixelArtSvc.convertToSvg(pixels);
-            const stripped = this.pixelArtSvc.stripColors(svg, slug);
-            base64 = this.pixelArtSvc.convertToBase64(stripped);
-            type = 'gray';
+          while (nextPreview < previews.length) {
+            const image = await this.loadPreview(previews[nextPreview++], collection, signal);
+            if (signal.aborted) return;
+            if (!image) continue;
+
+            images = images.map((existing, index) => index === slot ? image : existing);
+            subscriber.next(images);
+            break;
           }
-
-          return {
-            src: base64,
-            type,
-            hashId: preview.hashId
-          };
-        } catch (error) {
-          console.error(`Error processing image ${sha}:`, error);
-          return null;
         }
+      };
+
+      Promise.all(Array.from({ length: this.MAX_PARALLEL_IMAGES }, () => fillSlots())).then(() => {
+        if (signal.aborted) return;
+        subscriber.next(this.removePlaceholders(images));
+        subscriber.complete();
       });
 
-      const results = await Promise.all(batchPromises);
-
-      // Add valid results to our array
-      for (const result of results) {
-        if (result && validImages < this.IMAGE_LIMIT) {
-          imageArray[validImages] = result;
-          validImages++;
-        }
-      }
-
-      currentIndex += batchSize;
-    }
-
-    return this.centerValidImages(imageArray);
+      return () => controller.abort();
+    });
   }
 
   /**
-   * A collection with fewer previews than the limit shows only its own images: the wrapper
-   * centers them, instead of padding the row with loading placeholders. If none could be
-   * loaded, the placeholders stay.
+   * Fetches a preview's image and strips its colors.
+   *
+   * @returns The image, or null if it couldn't be loaded or loading was cancelled
    */
-  private centerValidImages(images: SplashImage[]): SplashImage[] {
+  private async loadPreview(
+    preview: MarketItem,
+    collection: Collection,
+    signal: AbortSignal
+  ): Promise<SplashImage | null> {
+    try {
+      const image = await this.fetchPreviewImage(preview.sha, collection, signal);
+
+      let src: string;
+      if (image.byteLength > this.MAX_IMAGE_SIZE) {
+        src = this.pixelArtSvc.stripColorsToPngDataUri(image, collection.slug);
+      } else {
+        const pixels = await this.pixelArtSvc.processPixelArtImage(image);
+        const svg = this.pixelArtSvc.convertToSvg(pixels);
+        const stripped = this.pixelArtSvc.stripColors(svg, collection.slug);
+        src = this.pixelArtSvc.convertToBase64(stripped);
+      }
+
+      return { src, type: 'gray', hashId: preview.hashId };
+    } catch (error) {
+      if (!signal.aborted) console.error(`Error processing image ${preview.sha}:`, error);
+      return null;
+    }
+  }
+
+  /**
+   * Removes the placeholders of images that couldn't be loaded. If none could, a full row of
+   * placeholders stays.
+   */
+  private removePlaceholders(images: SplashImage[]): SplashImage[] {
     const validImages = images.filter((image) => image.type !== 'loading');
-    if (validImages.length >= this.IMAGE_LIMIT) return images;
-    if (!validImages.length) return [...this.defaultImages];
-    return validImages;
+    return validImages.length ? validImages : this.defaultImages;
   }
 
   /** The slot the mint or auction image takes: the middle of a short row. */
@@ -222,14 +252,22 @@ export class SplashComponent {
     return isMobile ? Math.floor(this.IMAGE_LIMIT / 2) : Math.floor(this.IMAGE_LIMIT / 2) - 1;
   }
 
-  private async fetchPreviewImage(sha: string): Promise<ArrayBuffer> {
+  private async fetchPreviewImage(
+    sha: string,
+    collection: Collection,
+    signal: AbortSignal
+  ): Promise<ArrayBuffer> {
+    if (collection.hasTransparentImages === false) {
+      return this.imageSvc.fetchSupportedImageBySha(sha, signal);
+    }
+
     try {
-      return await this.imageSvc.fetchSupportedImageBySha(`${sha}_transparent`);
+      return await this.imageSvc.fetchSupportedImageBySha(`${sha}_transparent`, signal);
     } catch (error) {
       // Only a missing transparent version falls back. If storage is overloaded, a second
       // request would add to the load.
-      if (error instanceof ImageFetchError && error.isTemporary) throw error;
-      return this.imageSvc.fetchSupportedImageBySha(sha);
+      if (signal.aborted || (error instanceof ImageFetchError && error.isTemporary)) throw error;
+      return this.imageSvc.fetchSupportedImageBySha(sha, signal);
     }
   }
 

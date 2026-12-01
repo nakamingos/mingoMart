@@ -36,15 +36,17 @@ export class ImageService {
    * Fetches an image by SHA. Retries when storage is overloaded or failing, but not when the
    * image doesn't exist.
    * @param sha SHA hash of the image to fetch
+   * @param signal Cancels the request and any retries
    * @returns ArrayBuffer of the image
    */
-  public async fetchSupportedImageBySha(sha: string): Promise<ArrayBuffer> {
+  public async fetchSupportedImageBySha(sha: string, signal?: AbortSignal): Promise<ArrayBuffer> {
     for (let attempt = 1; ; attempt++) {
       const imageResponse = await fetch(environment.staticUrl + '/static/images/' + sha, {
         cache: 'force-cache',
         headers: {
           'Cache-Control': 'max-age=31536000' // 1 year
-        }
+        },
+        signal
       });
 
       if (imageResponse.ok) return imageResponse.arrayBuffer();
@@ -53,6 +55,7 @@ export class ImageService {
       if (!error.isTemporary || attempt > MAX_RETRIES) throw error;
 
       await new Promise((resolve) => setTimeout(resolve, imageRetryDelay(attempt)));
+      signal?.throwIfAborted();
     }
   }
 }
