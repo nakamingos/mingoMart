@@ -4,7 +4,7 @@ import { RouterModule } from '@angular/router';
 
 import { Store } from '@ngrx/store';
 import { NgxPaginationModule } from 'ngx-pagination';
-import { LazyLoadImageModule } from 'ng-lazyload-image';
+import { LazyImageModule } from '@/modules/lazy-image.module';
 import { WaIntersectionObserver } from '@ng-web-apis/intersection-observer';
 
 import { GlobalState, TraitFilter } from '@/models/global-state';
@@ -35,7 +35,7 @@ import * as marketStateActions from '@/state/market/market-state.actions';
   imports: [
     CommonModule,
     RouterModule,
-    LazyLoadImageModule,
+    LazyImageModule,
     NgxPaginationModule,
     WaIntersectionObserver,
 

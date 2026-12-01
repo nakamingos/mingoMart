@@ -1,6 +1,6 @@
 import { Component, input, effect, model, untracked, ChangeDetectionStrategy } from '@angular/core';
 
-import { LazyLoadImageModule } from 'ng-lazyload-image';
+import { LazyImageModule } from '@/modules/lazy-image.module';
 
 import { Web3Service } from '@/services/web3.service';
 import { DataService } from '@/services/data.service';
@@ -10,7 +10,7 @@ import { environment } from '@environments/environment';
 @Component({
   standalone: true,
   imports: [
-    LazyLoadImageModule
+    LazyImageModule
 ],
   selector: 'app-avatar',
   templateUrl: './avatar.component.html',

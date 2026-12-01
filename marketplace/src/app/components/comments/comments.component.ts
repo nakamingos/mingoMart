@@ -5,7 +5,7 @@ import { FormsModule } from '@angular/forms';
 import { RouterModule } from '@angular/router';
 
 import { Store } from '@ngrx/store';
-import { LazyLoadImageModule } from 'ng-lazyload-image';
+import { LazyImageModule } from '@/modules/lazy-image.module';
 
 import { from } from 'rxjs';
 import { switchMap, startWith, tap } from 'rxjs/operators';
@@ -38,7 +38,7 @@ import { FromAsciiPipe } from '@/pipes/from-ascii.pipe';
     CommonModule,
     FormsModule,
     RouterModule,
-    LazyLoadImageModule,
+    LazyImageModule,
 
     WalletAddressDirective,
     TippyDirective,

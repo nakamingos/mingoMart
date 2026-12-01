@@ -1,7 +1,7 @@
 import { Component, effect, input, output, signal, untracked, ChangeDetectionStrategy } from '@angular/core';
 
 
-import { LazyLoadImageModule } from 'ng-lazyload-image';
+import { LazyImageModule } from '@/modules/lazy-image.module';
 
 import { DataService } from '@/services/data.service';
 import { ImageService } from '@/services/image.service';
@@ -15,7 +15,7 @@ import { Collection } from '@/models/data.state';
   selector: 'app-auctions',
   standalone: true,
   imports: [
-    LazyLoadImageModule,
+    LazyImageModule,
     AuctionComponent
 ],
   templateUrl: './auctions.component.html',

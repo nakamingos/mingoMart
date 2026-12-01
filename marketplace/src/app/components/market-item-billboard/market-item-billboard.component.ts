@@ -2,7 +2,7 @@ import { Component, effect, input, signal, untracked, ChangeDetectionStrategy } 
 
 import { RouterModule } from '@angular/router';
 
-import { LazyLoadImageModule } from 'ng-lazyload-image';
+import { LazyImageModule } from '@/modules/lazy-image.module';
 
 import { MarketItem } from '@/models/db';
 import { DecodedData } from '@/models/ethscriptions';
@@ -13,7 +13,7 @@ import { EthscriptionService } from '@/services/ethscription.service';
   selector: 'app-market-item-billboard',
   standalone: true,
   imports: [
-    LazyLoadImageModule,
+    LazyImageModule,
     RouterModule
 ],
   templateUrl: './market-item-billboard.component.html',

@@ -5,7 +5,7 @@ import { WaIntersectionObserver } from '@ng-web-apis/intersection-observer';
 
 import { Store } from '@ngrx/store';
 import { TimeagoModule } from 'ngx-timeago';
-import { LazyLoadImageModule } from 'ng-lazyload-image';
+import { LazyImageModule } from '@/modules/lazy-image.module';
 
 import { MarketItemGridComponent } from '@/components/market-item-grid/market-item-grid.component';
 import { RecentActivityComponent } from '@/components/recent-activity/recent-activity.component';
@@ -31,7 +31,7 @@ import * as marketStateSelectors from '@/state/market/market-state.selectors';
     CommonModule,
     TimeagoModule,
     RouterModule,
-    LazyLoadImageModule,
+    LazyImageModule,
     WaIntersectionObserver,
 
     SplashComponent,

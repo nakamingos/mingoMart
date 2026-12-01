@@ -4,7 +4,7 @@ import { FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { Component, signal, ChangeDetectionStrategy } from '@angular/core';
 
 import { Store } from '@ngrx/store';
-import { LazyLoadImageModule } from 'ng-lazyload-image';
+import { LazyImageModule } from '@/modules/lazy-image.module';
 import { combineLatest, distinctUntilChanged, filter, fromEvent, map, shareReplay, switchMap, tap } from 'rxjs';
 
 import { MarketItemBillboardComponent } from '@/components/market-item-billboard/market-item-billboard.component';
@@ -50,7 +50,7 @@ interface FeaturedTrait {
     ReactiveFormsModule,
     RouterModule,
 
-    LazyLoadImageModule,
+    LazyImageModule,
 
     MarketItemBillboardComponent,
     TxHistoryComponent,

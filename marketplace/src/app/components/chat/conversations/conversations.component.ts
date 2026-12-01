@@ -4,7 +4,7 @@ import { FormControl, ReactiveFormsModule } from '@angular/forms';
 
 import { Store } from '@ngrx/store';
 import { TimeagoModule } from 'ngx-timeago';
-import { LazyLoadImageModule } from 'ng-lazyload-image';
+import { LazyImageModule } from '@/modules/lazy-image.module';
 import { async, combineLatest, filter, map, tap, withLatestFrom } from 'rxjs';
 
 import { GlobalState } from '@/models/global-state';
@@ -27,7 +27,7 @@ import { NormalizedConversation } from '@/models/chat';
   imports: [
     AsyncPipe,
     TimeagoModule,
-    LazyLoadImageModule,
+    LazyImageModule,
     ReactiveFormsModule,
     NgTemplateOutlet,
 

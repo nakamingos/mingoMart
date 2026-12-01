@@ -5,7 +5,7 @@ import { FormsModule, ReactiveFormsModule } from '@angular/forms';
 
 import { Store } from '@ngrx/store';
 import { NgSelectModule } from '@ng-select/ng-select';
-import { LazyLoadImageModule } from 'ng-lazyload-image';
+import { LazyImageModule } from '@/modules/lazy-image.module';
 import { TimeagoModule } from 'ngx-timeago';
 
 import { WalletAddressDirective } from '@/directives/wallet-address.directive';
@@ -30,7 +30,7 @@ import { normalizeDefaultBackground } from '@/constants/background-color';
   imports: [
     CommonModule,
     RouterModule,
-    LazyLoadImageModule,
+    LazyImageModule,
     TimeagoModule,
     NgSelectModule,
     ReactiveFormsModule,

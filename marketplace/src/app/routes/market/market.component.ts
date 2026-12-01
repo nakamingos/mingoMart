@@ -5,7 +5,7 @@ import { FormArray, FormBuilder, FormControl, FormsModule, ReactiveFormsModule }
 
 import { Store } from '@ngrx/store';
 import { NgxPaginationModule } from 'ngx-pagination';
-import { LazyLoadImageModule } from 'ng-lazyload-image';
+import { LazyImageModule } from '@/modules/lazy-image.module';
 
 import { filter, map, tap } from 'rxjs';
 
@@ -50,7 +50,7 @@ const defaultActionState = {
   imports: [
     CommonModule,
     RouterModule,
-    LazyLoadImageModule,
+    LazyImageModule,
     NgxPaginationModule,
     FormsModule,
     ReactiveFormsModule,

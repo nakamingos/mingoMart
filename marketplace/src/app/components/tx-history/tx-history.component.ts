@@ -3,7 +3,7 @@ import { CommonModule } from '@angular/common';
 import { RouterModule } from '@angular/router';
 
 import { TimeagoModule } from 'ngx-timeago';
-import { LazyLoadImageModule } from 'ng-lazyload-image';
+import { LazyImageModule } from '@/modules/lazy-image.module';
 
 import { Store } from '@ngrx/store';
 import { BehaviorSubject, catchError, filter, of, switchMap } from 'rxjs';
@@ -31,7 +31,7 @@ type EventLabels = {
     CommonModule,
     RouterModule,
     TimeagoModule,
-    LazyLoadImageModule,
+    LazyImageModule,
 
     WalletAddressDirective,
 

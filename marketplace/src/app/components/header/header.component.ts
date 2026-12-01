@@ -24,14 +24,14 @@ import * as dataStateSelectors from '@/state/data/data-state.selectors';
 import * as appStateActions from '@/state/app/app-state.actions';
 
 import { environment } from '@environments/environment';
-import { LazyLoadImageModule } from 'ng-lazyload-image';
+import { LazyImageModule } from '@/modules/lazy-image.module';
 
 @Component({
   standalone: true,
   imports: [
     CommonModule,
     RouterModule,
-    LazyLoadImageModule,
+    LazyImageModule,
 
     SearchComponent,
     CollectionsDropdownComponent,

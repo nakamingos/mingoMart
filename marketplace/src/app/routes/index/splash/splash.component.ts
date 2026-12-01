@@ -3,7 +3,7 @@ import { CommonModule } from '@angular/common';
 import { Router } from '@angular/router';
 
 import { Store } from '@ngrx/store';
-import { LazyLoadImageModule } from 'ng-lazyload-image';
+import { LazyImageModule } from '@/modules/lazy-image.module';
 import { toObservable } from '@angular/core/rxjs-interop';
 import { combineLatest, from, of, shareReplay, startWith, switchMap, tap } from 'rxjs';
 
@@ -14,6 +14,7 @@ import { MarketItem } from '@/models/db';
 
 import { PixelArtService } from '@/services/pixel-art.service';
 import { ImageService } from '@/services/image.service';
+import { ImageFetchError } from '@/utils/image-retry';
 
 import { selectIsMobile } from '@/state/app/app-state.selectors';
 import { CollectionInfoComponent } from '@/components/collection-info/collection-info.component';
@@ -23,7 +24,7 @@ import { CollectionInfoComponent } from '@/components/collection-info/collection
   standalone: true,
   imports: [
     CommonModule,
-    LazyLoadImageModule,
+    LazyImageModule,
     CollectionInfoComponent
   ],
   templateUrl: './splash.component.html',
@@ -224,7 +225,10 @@ export class SplashComponent {
   private async fetchPreviewImage(sha: string): Promise<ArrayBuffer> {
     try {
       return await this.imageSvc.fetchSupportedImageBySha(`${sha}_transparent`);
-    } catch {
+    } catch (error) {
+      // Only a missing transparent version falls back. If storage is overloaded, a second
+      // request would add to the load.
+      if (error instanceof ImageFetchError && error.isTemporary) throw error;
       return this.imageSvc.fetchSupportedImageBySha(sha);
     }
   }

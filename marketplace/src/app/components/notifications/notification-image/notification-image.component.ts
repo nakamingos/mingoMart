@@ -1,7 +1,7 @@
 import { Component, effect, input, signal, untracked, ChangeDetectionStrategy } from '@angular/core';
 
 
-import { LazyLoadImageModule } from 'ng-lazyload-image';
+import { LazyImageModule } from '@/modules/lazy-image.module';
 
 import { hexToString } from 'viem';
 
@@ -13,7 +13,7 @@ import { environment } from '@environments/environment';
 @Component({
   standalone: true,
   imports: [
-    LazyLoadImageModule
+    LazyImageModule
 ],
   selector: 'app-notification-image',
   templateUrl: './notification-image.component.html',

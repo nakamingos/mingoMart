@@ -5,7 +5,7 @@ import { RouterModule } from '@angular/router';
 
 import { Store } from '@ngrx/store';
 import { TimeagoModule } from 'ngx-timeago';
-import { LazyLoadImageModule } from 'ng-lazyload-image';
+import { LazyImageModule } from '@/modules/lazy-image.module';
 import { switchMap } from 'rxjs';
 
 import { WalletAddressDirective } from '@/directives/wallet-address.directive';
@@ -25,7 +25,7 @@ import * as dataStateSelectors from '@/state/data/data-state.selectors';
   imports: [
     CommonModule,
     RouterModule,
-    LazyLoadImageModule,
+    LazyImageModule,
     TimeagoModule,
 
     WalletAddressDirective,

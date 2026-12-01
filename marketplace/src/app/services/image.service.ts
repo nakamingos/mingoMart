@@ -3,6 +3,10 @@ import { Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 import { environment } from '@environments/environment';
 
+import { ImageFetchError, imageRetryDelay } from '@/utils/image-retry';
+
+const MAX_RETRIES = 3;
+
 @Injectable({
   providedIn: 'root'
 })
@@ -29,24 +33,26 @@ export class ImageService {
   }
 
   /**
-   * Fetches an image by SHA and converts it to a blob URL
+   * Fetches an image by SHA. Retries when storage is overloaded or failing, but not when the
+   * image doesn't exist.
    * @param sha SHA hash of the image to fetch
    * @returns ArrayBuffer of the image
    */
   public async fetchSupportedImageBySha(sha: string): Promise<ArrayBuffer> {
-    // console.log('fetchImageBySha', sha);
-    const imageResponse = await fetch(environment.staticUrl + '/static/images/' + sha, {
-      cache: 'force-cache',
-      headers: {
-        'Cache-Control': 'max-age=31536000' // 1 year
-      }
-    });
+    for (let attempt = 1; ; attempt++) {
+      const imageResponse = await fetch(environment.staticUrl + '/static/images/' + sha, {
+        cache: 'force-cache',
+        headers: {
+          'Cache-Control': 'max-age=31536000' // 1 year
+        }
+      });
 
-    if (!imageResponse.ok) {
-      throw new Error(`Failed to fetch image ${sha}: ${imageResponse.status}`);
+      if (imageResponse.ok) return imageResponse.arrayBuffer();
+
+      const error = new ImageFetchError(sha, imageResponse.status);
+      if (!error.isTemporary || attempt > MAX_RETRIES) throw error;
+
+      await new Promise((resolve) => setTimeout(resolve, imageRetryDelay(attempt)));
     }
-
-    const imageBuffer = await imageResponse.arrayBuffer();
-    return imageBuffer;
   }
 }
