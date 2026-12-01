@@ -41,6 +41,9 @@
         </section>
 
         @defer {
+          <!-- Every grid uses the All grid's item size -->
+          @let allCount = (all$ | async)?.length ?? 0;
+
           @if ((owned$ | async); as ownedData) {
             @if (ownedData.length) {
               @if ((walletAddress$ | async); as address) {
@@ -65,6 +68,7 @@
                       [marketItemData]="ownedData || []"
                       [viewType]="'compact'"
                       [limit]="(isMobile$ | async) ? 100 : 110"
+                      [fitCount]="allCount"
                       [marketType]="'owned'"
                       [activeSort]="SortOption.PRICE_LOW"
                       [defaultBackground]="activeCollection.defaultBackground"
@@ -92,6 +96,7 @@
                   [marketItemData]="listings"
                   [viewType]="'compact'"
                   [limit]="(isMobile$ | async) ? 100 : 110"
+                  [fitCount]="allCount"
                   [marketType]="'listings'"
                   [activeSort]="SortOption.PRICE_LOW"
                   [defaultBackground]="activeCollection.defaultBackground"
@@ -113,6 +118,7 @@
                     [marketItemData]="auctions"
                     [viewType]="'compact'"
                     [limit]="(isMobile$ | async) ? 100 : 110"
+                    [fitCount]="allCount"
                     [marketType]="'auctions'"
                     [activeSort]="SortOption.PRICE_HIGH"
                     [defaultBackground]="activeCollection.defaultBackground"
@@ -143,6 +149,7 @@
                     [marketItemData]="allMarketItems"
                     [viewType]="'compact'"
                     [limit]="(isMobile$ | async) ? 100 : 110"
+                    [fitCount]="allCount"
                     [marketType]="'all'"
                     [activeSort]="SortOption.ID"
                     [defaultBackground]="activeCollection.defaultBackground"

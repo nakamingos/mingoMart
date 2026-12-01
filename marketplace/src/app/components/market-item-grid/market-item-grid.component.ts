@@ -76,6 +76,13 @@ export class MarketItemGridComponent implements OnChanges {
   @Input() limit: number = 0;
   @Input() defaultBackground?: string | null;
 
+
+  /**
+   * How many items a compact grid's item size is based on. Set it to match another grid's size.
+   * Defaults to this grid's own items.
+   */
+  @Input() fitCount?: number;
+
   @Input() showLabels: boolean = true;
   @Input() traitFilters!: TraitFilter | null;
   @Input() observe: boolean = false;
@@ -91,9 +98,9 @@ export class MarketItemGridComponent implements OnChanges {
   limitArr: number[] = [];
 
   /**
-   * Compact grids are sized for `limit` items (22 columns on desktop, 10 on mobile). With fewer
-   * items, use fewer, larger columns so they fill the same area. Null keeps the stylesheet's
-   * column count.
+   * Compact grids are sized for `limit` items (22 columns on desktop, 10 on mobile). If `fitCount`
+   * is lower, use fewer, larger columns, so that many items would fill the same area. Null keeps
+   * the stylesheet's column count.
    */
   fitColumns: number | null = null;
   fitColumnsMobile: number | null = null;
@@ -105,7 +112,7 @@ export class MarketItemGridComponent implements OnChanges {
   ranksActive = signal(false);
 
   private updateFitColumns(): void {
-    const count = Math.min(this.marketItemData?.length ?? 0, this.limit);
+    const count = Math.min(this.fitCount ?? this.marketItemData?.length ?? 0, this.limit);
     const fit = this.viewType === 'compact' && count > 0 && this.limit > 0;
     this.fitColumns = fit ? fitColumnCount(count, 22, Math.ceil(this.limit / 22)) : null;
     this.fitColumnsMobile = fit ? fitColumnCount(count, 10, Math.ceil(this.limit / 10)) : null;
@@ -122,7 +129,7 @@ export class MarketItemGridComponent implements OnChanges {
       this.limitArr = Array.from({length: this.limit}, (_, i) => i);
     }
 
-    if (changes.limit || changes.marketItemData || changes.viewType) {
+    if (changes.limit || changes.marketItemData || changes.viewType || changes.fitCount) {
       this.updateFitColumns();
     }
 
