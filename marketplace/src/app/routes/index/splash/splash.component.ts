@@ -1,4 +1,4 @@
-import { Component, ElementRef, input, signal, viewChild, ChangeDetectionStrategy } from '@angular/core';
+import { Component, DestroyRef, ElementRef, inject, input, signal, viewChild, ChangeDetectionStrategy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Router } from '@angular/router';
 
@@ -42,8 +42,19 @@ export class SplashComponent {
   readonly IMAGE_LIMIT = 9;
   readonly MAX_PARALLEL_IMAGES = 5;
   readonly MAX_IMAGE_SIZE = 2000;
+
+  /** The width of each image in the row, in pixels (--inscription-size). */
+  readonly IMAGE_WIDTH = 320;
+  /** Images with less than this much of them on the screen are hidden, but keep their place. */
+  readonly MIN_VISIBLE = 0.1;
+  /** On narrower screens, rows with an even number of images center one, as in the stylesheet. */
+  readonly CENTER_ONE_BELOW = 640;
+
   readonly defaultImage = { src: '/loadingmingo.gif', type: 'loading' };
   readonly defaultImages: SplashImage[] = Array(this.IMAGE_LIMIT).fill(this.defaultImage);
+
+  private hostElement: HTMLElement = inject(ElementRef).nativeElement;
+  private width = signal<number>(document.documentElement.clientWidth);
 
   centerIndex = signal<number>(Math.floor(this.IMAGE_LIMIT / 2));
 
@@ -122,7 +133,31 @@ export class SplashComponent {
     private pixelArtSvc: PixelArtService,
     private imageSvc: ImageService,
     private router: Router
-  ) {}
+  ) {
+    const observer = new ResizeObserver(() => this.width.set(this.hostElement.clientWidth));
+    observer.observe(this.hostElement);
+    inject(DestroyRef).onDestroy(() => observer.disconnect());
+  }
+
+  /**
+   * Which images to show: those with enough of them on the screen. If the whole row fits, that's
+   * all of them.
+   *
+   * @param count - The number of images in the row
+   */
+  getShownImages(count: number): boolean[] {
+    const width = this.width();
+    if (count * this.IMAGE_WIDTH <= width) return Array(count).fill(true);
+
+    const centersOne = count % 2 === 0 && width < this.CENTER_ONE_BELOW;
+    const rowLeft = (width - count * this.IMAGE_WIDTH - (centersOne ? this.IMAGE_WIDTH : 0)) / 2;
+
+    return Array.from({ length: count }, (_, index) => {
+      const left = rowLeft + index * this.IMAGE_WIDTH;
+      const visible = Math.min(left + this.IMAGE_WIDTH, width) - Math.max(left, 0);
+      return visible >= this.IMAGE_WIDTH * this.MIN_VISIBLE;
+    });
+  }
 
   /**
    * Handles the center image for the splash component

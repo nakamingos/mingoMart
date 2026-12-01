@@ -1,4 +1,5 @@
 @let images = (imageArray$ | async) || defaultImages;
+@let shown = getShownImages(images.length);
 
 <div
   #imagesWrapper
@@ -15,6 +16,7 @@
   ) {
     <div
       class="image-wrapper"
+      [style.visibility]="shown[idx] ? null : 'hidden'"
       [class.center]="idx === centerIndex()"
       [class]="image.type"
       (dblclick)="openImage(image)">

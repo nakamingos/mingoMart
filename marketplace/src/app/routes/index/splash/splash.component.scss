@@ -17,7 +17,10 @@
 .images-wrapper {
   display: flex;
   align-items: flex-end;
-  justify-content: center;
+  // If the images don't fill the screen, spread them across it, with the same space at each end. If
+  // they're wider than the screen, the row is too, so there are no gaps and it stays centered.
+  justify-content: space-evenly;
+  min-width: 100%;
 
   .image-wrapper {
     width: var(--inscription-size);
