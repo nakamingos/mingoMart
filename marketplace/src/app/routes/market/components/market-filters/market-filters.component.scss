@@ -173,7 +173,7 @@
     top: 100%;
     left: 0;
     right: 0;
-    z-index: 1000;
+    z-index: 989; // Below the header's backdrop
     background-color: rgba(var(--background), 1);
     border: .2rem solid rgba(var(--text-color), 1);
     border-top: none;

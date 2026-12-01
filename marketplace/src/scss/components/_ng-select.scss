@@ -63,6 +63,9 @@
 
   &.ng-select-opened {
     .ng-select-container {
+      // ng-select's own z-index puts it over the header
+      z-index: 1 !important;
+
       border: .2rem solid rgba(var(--text-color), 1);
       background: inherit;
     }
@@ -130,6 +133,11 @@
     }
 
   }
+}
+
+// Below the header's backdrop
+.cdk-overlay-container {
+  z-index: 989;
 }
 
 // The open menu is rendered in an overlay at the end of <body>, outside its select and component,

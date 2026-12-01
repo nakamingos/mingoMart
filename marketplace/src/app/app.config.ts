@@ -1,6 +1,7 @@
 import { isDevMode } from '@angular/core';
 import { RouteReuseStrategy, provideRouter } from '@angular/router';
 import { provideHttpClient, withXhr } from '@angular/common/http';
+import { OVERLAY_DEFAULT_CONFIG } from '@angular/cdk/overlay';
 
 import { TimeagoClock, TimeagoDefaultClock, TimeagoDefaultFormatter, TimeagoFormatter } from 'ngx-timeago';
 
@@ -41,6 +42,8 @@ export const config = {
     { provide: MinMaxPipe, useClass: MinMaxPipe },
     { provide: TokenIdParsePipe, useClass: TokenIdParsePipe },
     { provide: RouteReuseStrategy, useClass: CustomReuseStrategy },
+    // Popovers are always on top of the page, so menus would cover the header
+    { provide: OVERLAY_DEFAULT_CONFIG, useValue: { usePopover: false } },
     provideStore({
       appState: appStateReducer,
       adminAuthState: adminAuthStateReducer,
