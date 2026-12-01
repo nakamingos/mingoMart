@@ -751,11 +751,9 @@ async function ensureCollection(
   metadata: CollectionMetadata,
   tableSuffix: string,
 ) {
-  const singleName = deriveSingleNameFromSlug(metadata.slug);
   const image = await resolveCollectionImage(client, metadata.logo_image);
   const desiredValues = {
     name: metadata.name,
-    singleName,
     image,
     description: metadata.description,
     supply: metadata.total_supply,
@@ -795,6 +793,8 @@ async function ensureCollection(
     .from(`collections${tableSuffix}`)
     .insert({
       slug: metadata.slug,
+      // Only set for new collections, so importing one again keeps a name changed in the database
+      singleName: deriveSingleNameFromSlug(metadata.slug),
       ...desiredValues,
     });
 

@@ -52,7 +52,7 @@
                     <h3 i18n>Owned</h3>
 
                     <div class="section-stats-wrapper">
-                      <p i18n>Showing owned {{ activeCollection.singleName }}s,
+                      <p i18n>Showing owned {{ activeCollection.pluralName }},
                         <a
                           class="highlight"
                           [routerLink]="['market', 'owned']"
@@ -140,7 +140,7 @@
                         [routerLink]="['market', 'all']"
                         [relativeTo]="route">
 
-                        View all {{ activeCollection.supply | number }} {{ activeCollection.singleName }}s.
+                        View all {{ activeCollection.supply | number }} {{ activeCollection.pluralName }}.
                       </a>
                     </p>
                   </div>

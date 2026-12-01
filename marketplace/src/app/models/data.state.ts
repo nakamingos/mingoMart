@@ -5,6 +5,7 @@ export interface Collection {
   slug: string;
   name: string;
   singleName: string;
+  pluralName: string;
   description: string;
   supply: number;
   active: boolean;

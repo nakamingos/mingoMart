@@ -1455,6 +1455,7 @@ export class StorageService {
         collections${this.suffix}!inner(
           name,
           singleName,
+          pluralName,
           notifications
         ),
         attributes!inner(

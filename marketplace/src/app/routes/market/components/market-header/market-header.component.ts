@@ -40,9 +40,9 @@ export class MarketHeaderComponent {
   env = environment;
 
   marketTitles: { [key in MarketType]: string } = {
-    all: 'All %collectionName%s',
-    listings: ' %collectionName%s for Sale',
-    owned: ' %collectionName%s Owned',
+    all: 'All %collectionName%',
+    listings: ' %collectionName% for Sale',
+    owned: ' %collectionName% Owned',
     activity: 'Activity',
     auctions: 'Auctions',
     // user: 'Owned Inscriptions',

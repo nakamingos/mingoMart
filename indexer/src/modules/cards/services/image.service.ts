@@ -132,7 +132,7 @@ export class ImageService implements OnModuleInit {
 
     ctx.fillStyle = colors.base;
     ctx.font = '400 45px Pizzascript';
-    const text3 = cardText(`${data.collection.singleName}s`);
+    const text3 = cardText(data.collection.pluralName || `${data.collection.singleName}s`);
     const text3Width = ctx.measureText(text3).width;
     ctx.fillText(text3, canvasWidth - rightPadding - text3Width, collectionLineY);
 

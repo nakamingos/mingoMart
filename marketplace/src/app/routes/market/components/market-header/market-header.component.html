@@ -4,7 +4,7 @@
       <ng-template [ngTemplateOutlet]="prevIcon" />
       {{ collection().name }}
     </a>
-    <h1 i18n>{{ marketTitles[marketType()].replace('%collectionName%', collection().singleName) }}</h1>
+    <h1 i18n>{{ marketTitles[marketType()].replace('%collectionName%', collection().pluralName) }}</h1>
 
     @if ((routeParamAddress$ | async); as address) {
       <h2>

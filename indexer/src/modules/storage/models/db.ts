@@ -143,6 +143,8 @@ export interface Collection {
   description?: string;
   image?: string;
   singleName?: string;
+  /** If it's empty, the plural is singleName plus an "s". */
+  pluralName?: string | null;
   attributeOrder?: string[];
   active: boolean;
   supply: number;

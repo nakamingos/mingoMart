@@ -104,7 +104,7 @@ export class ImageService {
     // Draw rarity text line 3
     ctx.fillStyle = colors.base;
     ctx.font = 'bold 22px Pizzascript';
-    const text3 = `${data.collection.singleName}s`;
+    const text3 = data.collection.pluralName || `${data.collection.singleName}s`;
     const text3Width = ctx.measureText(text3).width;
     ctx.fillText(text3, (canvasWidth - text3Width) - 40, bottomBarPos + 125);
 
