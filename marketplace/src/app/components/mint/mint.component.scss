@@ -138,20 +138,7 @@ button {
     }
 
     button {
-      display: flex;
-      justify-content: center;
-      align-items: center;
-
-      width: 2.2rem;
-      height: 2.2rem;
-      min-width: 2.2rem;
-      min-height: 2.2rem;
-
-      padding: 0;
-
-      border: .2rem solid rgba(var(--bid-color), 1);
-      background: none;
-      color: rgba(var(--bid-color), 1);
+      @include help-button(rgba(var(--bid-color), 1));
     }
   }
 

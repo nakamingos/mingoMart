@@ -89,3 +89,28 @@
     border-left: .3rem solid rgba(0, 0, 0, 0);
   }
 }
+
+// A small square button with a question mark, in $color.
+@mixin help-button($color) {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+
+  width: 2.2rem;
+  height: 2.2rem;
+  min-width: 2.2rem;
+  min-height: 2.2rem;
+
+  border: .2rem solid $color;
+  background: none;
+  color: $color;
+
+  // Pizzascript's question mark is 4 x 6 font pixels. This size makes each one exactly 2px (the
+  // font is scaled to 150%), and the padding balances the empty one to its right.
+  padding: 0 0 0 .2rem;
+  font-family: var(--secondary-font-stack);
+  font-size: calc(2rem / 1.5);
+  line-height: 1.6rem;
+  // It only has one weight, so anything bolder is blurry
+  font-weight: normal;
+}

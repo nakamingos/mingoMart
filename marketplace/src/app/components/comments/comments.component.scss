@@ -1,3 +1,5 @@
+@use '@scss/abstracts/mixins' as *;
+
 :host {
   display: block;
   // font-family: var(--secondary-font-stack);
@@ -239,23 +241,7 @@ h2 {
     gap: 2rem;
 
     .help-button {
-      display: flex;
-      justify-content: center;
-      align-items: center;
-
-      width: 2.2rem;
-      height: 2.2rem;
-      min-width: 2.2rem;
-      min-height: 2.2rem;
-
-      padding: 0;
-
-      border: .2rem solid rgba(var(--highlight-text), 1);
-      background: none;
-
-      font-family: var(--secondary-font-stack);
-      text-transform: uppercase;
-      color: rgba(var(--highlight-text), 1);
+      @include help-button(rgba(var(--highlight-text), 1));
 
       opacity: .5;
 
