@@ -145,6 +145,19 @@
   }
 }
 
+.new-conversation-error {
+  // Stays above the new conversation form, which covers the list
+  position: relative;
+  z-index: 3;
+  flex: none;
+
+  padding: 1rem;
+
+  font-size: 1.2rem;
+  line-height: 1.35;
+  color: rgba(var(--magma), 1);
+}
+
 .conversations-wrapper {
   display: flex;
   flex-direction: column;

@@ -29,6 +29,11 @@ export const selectActiveConversation = createSelector(
   (state: ChatState) => state.activeConversation
 );
 
+export const selectNewConversationError = createSelector(
+  selectChatState,
+  (state: ChatState) => state.newConversationError
+);
+
 export const selectUnreadConversations = createSelector(
   selectChatState,
   (state: ChatState) => state.unreadConversations

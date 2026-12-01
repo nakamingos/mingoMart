@@ -32,6 +32,11 @@ export const setCreateConversationWithAddress = createAction(
   props<{ address: string }>()
 );
 
+export const setNewConversationError = createAction(
+  '[Chat] Set New Conversation Error',
+  props<{ error: string | null }>()
+);
+
 export const setUnreadConversations = createAction(
   '[Chat] Set Unread Conversations',
   props<{ unreadConversations: UnreadConversations }>()

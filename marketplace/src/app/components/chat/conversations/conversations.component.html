@@ -13,7 +13,7 @@
 @if (isCreatingNewConversation()) {
   <div class="new-conversation-wrapper">
     <form (submit)="createConversation($event)">
-      <input #newConversationToInput type="text" placeholder="0x or ENS name" [formControl]="newConversationTo">
+      <input #newConversationToInput type="text" placeholder="0x or ENS name" [formControl]="newConversationTo" (input)="clearError()">
       <button type="submit" [class.disabled]="newConversationTo.invalid || !newConversationTo.value">
         <ng-template [ngTemplateOutlet]="createIcon" />
       </button>
@@ -22,6 +22,10 @@
       </button>
     </form>
   </div>
+}
+
+@if (newConversationError$ | async; as error) {
+  <div class="new-conversation-error" role="alert">{{ error }}</div>
 }
 
 <div #conversations class="conversations-wrapper">

@@ -1,11 +1,11 @@
 import { Injectable } from '@angular/core';
 
-import { Store } from '@ngrx/store';
+import { Action, Store } from '@ngrx/store';
 import { Actions, createEffect, ofType } from '@ngrx/effects';
 
 import { GlobalState, Notification, UnreadConversations } from '@/models/global-state';
 
-import { from, map, switchMap, distinctUntilChanged, filter, withLatestFrom, of, catchError, tap, combineLatest, mergeMap } from 'rxjs';
+import { Observable, from, map, switchMap, distinctUntilChanged, filter, withLatestFrom, of, catchError, tap, combineLatest, mergeMap } from 'rxjs';
 
 import { ChatService } from '@/services/chat.service';
 import { DataService } from '@/services/data.service';
@@ -16,7 +16,7 @@ import { UtilService } from '@/services/util.service';
 import { setWalletAddress } from '@/state/app/app-state.actions';
 import { selectWalletAddress } from '@/state/app/app-state.selectors';
 
-import { setChatConnected, setHasAccount, setConversations, setChat, setActiveConversation, setCreateConversationWithAddress, setUnreadConversations, clearUnreadForConversation } from './chat.actions';
+import { setChatConnected, setHasAccount, setConversations, setChat, setActiveConversation, setCreateConversationWithAddress, setNewConversationError, setUnreadConversations, clearUnreadForConversation } from './chat.actions';
 import { selectActiveConversation, selectConversations, selectUnreadConversations } from './chat.selectors';
 
 import { upsertNotification } from '@/state/notification/notification.actions';
@@ -154,17 +154,20 @@ export class ChatEffects {
     ofType(setCreateConversationWithAddress),
     filter(({ address }) => !!address),
     map(({ address }) => address.toLowerCase()),
-    switchMap((address) => from(this.chatSvc.checkIfUserIsOnNetwork(address)).pipe(
-      switchMap((isOnNetwork) => {
-        console.log({isOnNetwork});
-        return from(this.chatSvc.createConversation(address!));
+    switchMap((address) => from(this.chatSvc.canMessage(address)).pipe(
+      switchMap((canMessage) => {
+        if (!canMessage) {
+          return this.showNewConversationError(`This address doesn't have an XMTP inbox yet, so you can't chat with it.`);
+        }
+        return from(this.chatSvc.createConversation(address)).pipe(
+          map((conversationId) => setChat({ active: true, activeConversationId: conversationId }))
+        );
       }),
       catchError((error) => {
-        console.log('Error creating conversation', error);
-        return of(null);
+        console.error('Error creating conversation', error);
+        return this.showNewConversationError(`Couldn't start the chat. Please try again.`);
       })
     )),
-    map((conversationId) => setChat({ active: true, activeConversationId: conversationId })),
   ));
 
   activeConversation$ = createEffect(() => this.actions$.pipe(
@@ -216,6 +219,11 @@ export class ChatEffects {
     private storageSvc: StorageService,
     private utilSvc: UtilService,
   ) {}
+
+  /** Shows the error on the conversation list. setChat clears the last error, so it goes first. */
+  private showNewConversationError(error: string): Observable<Action> {
+    return of(setChat({ active: true }), setNewConversationError({ error }));
+  }
 
   private getUnreadStorageKey(walletAddress: string): string {
     return `chat-unread-conversations-${walletAddress.toLowerCase()}`;

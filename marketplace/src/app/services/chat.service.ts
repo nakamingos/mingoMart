@@ -461,14 +461,23 @@ export class ChatService {
     return parts.length > 0 ? parts.join(', ') : 'Group updated';
   }
 
+  /**
+   * Checks if an address has an XMTP inbox
+   * @param address The lowercase Ethereum address to check
+   * @throws Error if the check itself fails, so that isn't mistaken for having no inbox
+   */
+  async canMessage(address: string): Promise<boolean> {
+    const identifiers: Identifier[] = [{
+      identifier: address,
+      identifierKind: IdentifierKind.Ethereum,
+    }];
+    const response = await this.client.canMessage(identifiers);
+    return response.get(address) ?? false;
+  }
+
   async checkIfUserIsOnNetwork(address: string): Promise<boolean> {
     try {
-      const identifiers: Identifier[] = [{
-        identifier: address,
-        identifierKind: IdentifierKind.Ethereum,
-      }];
-      const response = await this.client.canMessage(identifiers);
-      return response.get(address) ?? false;
+      return await this.canMessage(address);
     } catch (error) {
       return false;
     }

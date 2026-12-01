@@ -102,6 +102,9 @@ export interface ChatState {
   conversations: NormalizedConversation[] | null;
   activeConversation: NormalizedConversationWithMessages | null;
 
+  /** Why the last new conversation couldn't be started */
+  newConversationError: string | null;
+
   unreadConversations: UnreadConversations | null;
   unreadCount: number;
 }

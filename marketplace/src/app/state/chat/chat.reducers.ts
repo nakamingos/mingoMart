@@ -15,6 +15,8 @@ export const initialState: ChatState = {
   hasAccount: false,
   conversations: null,
 
+  newConversationError: null,
+
   unreadConversations: null,
   unreadCount: 0,
 };
@@ -22,10 +24,10 @@ export const initialState: ChatState = {
 export const chatReducer: ActionReducer<ChatState, Action> = createReducer(
   initialState,
   on(actions.setChatConnected, (state, { connected, activeInboxId }) => {
-    return { ...state, connected, activeInboxId };
+    return { ...state, connected, activeInboxId, newConversationError: null };
   }),
   on(actions.setChat, (state, { active, activeConversationId }) => {
-    return { ...state, active, activeConversationId: activeConversationId ?? null };
+    return { ...state, active, activeConversationId: activeConversationId ?? null, newConversationError: null };
   }),
   on(actions.setHasAccount, (state, { hasAccount }) => {
     return { ...state, hasAccount };
@@ -38,6 +40,12 @@ export const chatReducer: ActionReducer<ChatState, Action> = createReducer(
       ...state,
       activeConversation: conversation
     };
+  }),
+  on(actions.setCreateConversationWithAddress, (state) => {
+    return { ...state, newConversationError: null };
+  }),
+  on(actions.setNewConversationError, (state, { error }) => {
+    return { ...state, newConversationError: error };
   }),
   on(actions.setUnreadConversations, (state, { unreadConversations }) => {
     return {

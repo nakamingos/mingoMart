@@ -12,9 +12,9 @@ import { GlobalState } from '@/models/global-state';
 import { AvatarComponent } from "@/components/avatar/avatar.component";
 import { WalletAddressDirective } from '@/directives/wallet-address.directive';
 
-import { selectConversations, selectUnreadConversations } from '@/state/chat/chat.selectors';
+import { selectConversations, selectNewConversationError, selectUnreadConversations } from '@/state/chat/chat.selectors';
 
-import { setChat, setCreateConversationWithAddress } from '@/state/chat/chat.actions';
+import { setChat, setCreateConversationWithAddress, setNewConversationError } from '@/state/chat/chat.actions';
 import { ChatService } from '@/services/chat.service';
 import { Web3Service } from '@/services/web3.service';
 
@@ -83,6 +83,8 @@ export class ConversationsComponent {
 
   walletAddress$ = this.store.select(selectWalletAddress);
 
+  newConversationError$ = this.store.select(selectNewConversationError);
+
   isCreatingNewConversation = signal(false);
   newConversationTo: FormControl<string | null> = new FormControl(null);
 
@@ -93,6 +95,7 @@ export class ConversationsComponent {
   ) {}
 
   newConversation() {
+    this.clearError();
     this.isCreatingNewConversation.set(true);
     setTimeout(() => this.newConversationToInput.nativeElement.focus(), 100);
   }
@@ -100,17 +103,32 @@ export class ConversationsComponent {
   closeNewConversation() {
     this.newConversationTo.reset();
     this.isCreatingNewConversation.set(false);
+    this.clearError();
   }
 
   async createConversation($event: Event) {
     $event.preventDefault();
-    if (!this.newConversationTo.value) return;
+    const to = this.newConversationTo.value?.trim();
+    if (!to) return;
 
-    const verifiedAddress = await this.web3Svc.verifyAddressOrEns(this.newConversationTo.value!);
-    if (!verifiedAddress) return;
+    this.clearError();
 
+    const verifiedAddress = await this.web3Svc.verifyAddressOrEns(to);
+    if (!verifiedAddress) {
+      const error = to.toLowerCase().includes('.eth')
+        ? `Couldn't find an address for that ENS name. Check it and try again.`
+        : 'Enter a valid address or ENS name.';
+      this.store.dispatch(setNewConversationError({ error }));
+      return;
+    }
+
+    // The form stays open so the address can be fixed if this fails. If it works, the new
+    // conversation replaces this view.
     this.store.dispatch(setCreateConversationWithAddress({ address: verifiedAddress }));
-    this.closeNewConversation();
+  }
+
+  clearError() {
+    this.store.dispatch(setNewConversationError({ error: null }));
   }
 
   goToConversation(conversationId: string) {
