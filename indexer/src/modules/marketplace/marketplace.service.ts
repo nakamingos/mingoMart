@@ -8,10 +8,19 @@ import { marketL1 } from '@/abi';
 import { StorageService } from '@/modules/storage/storage.service';
 import { AppConfigService } from '@/config/config.service';
 
-import { Event } from '@/modules/storage/models/db';
+import { Event, EventVenue } from '@/modules/storage/models/db';
+
+import { FLOORED_MARKET_ADDRESS_L1 } from '@/modules/external-venues/external-venues.constants';
 
 import { getLogEventId } from '@/utils/event-id';
 import { mkdir, writeFile } from 'fs/promises';
+
+/** A market with Mingo Mart's events and listing rules. */
+interface Market {
+  /** Lowercase */
+  address: string;
+  venue: EventVenue;
+}
 
 @Injectable()
 export class MarketplaceService {
@@ -22,76 +31,71 @@ export class MarketplaceService {
   ) {}
 
   /**
-   * Processes the Mingo Mart marketplace contract events.
+   * Processes events from Mingo Mart's market, and from Floored's, which has the same events and
+   * listing rules.
    *
    * @param transaction - The transaction object.
    * @param receipt - The transaction receipt.
    * @param createdAt - The creation date of the events.
    * @returns A promise that resolves to an array of events.
    */
-  async processMingoMartMarketplaceEvents(
+  async processMarketplaceEvents(
     transaction: Transaction,
     receipt: TransactionReceipt,
     createdAt: Date
   ): Promise<Event[]> {
 
-    const events = [];
+    const markets: Market[] = [
+      { address: this.configSvc.contracts.market.l1.toLowerCase(), venue: 'mingomart-market' },
+    ];
+    if (this.configSvc.chain.chainIdL1 === 1) {
+      markets.push({ address: FLOORED_MARKET_ADDRESS_L1, venue: 'floored-market' });
+    }
 
-    // Filter logs for Mingo Mart Marketplace events
+    const events: Event[] = [];
     const logs = receipt.logs as Log<bigint, number, false, ExtractAbiEvent<typeof marketL1, ContractEventName<typeof marketL1>>>[];
-    const marketplaceLogs = logs.filter(
-      (log) => log.address.toLowerCase() === this.configSvc.contracts.market.l1.toLowerCase()
-    );
 
-    if (marketplaceLogs.length) {
-      Logger.debug(
-        `Processing Mingo Mart Marketplace event (L1)`,
-        transaction.hash
-      );
+    for (const log of logs) {
+      const market = markets.find(({ address }) => address === log.address.toLowerCase());
+      if (!market) continue;
 
-      for (const log of marketplaceLogs) {
-        if (!this.configSvc.contracts.market.l1.includes(log.address?.toLowerCase())) continue;
+      Logger.debug(`Processing ${market.venue} event (L1)`, transaction.hash);
 
-        let decoded: DecodeEventLogReturnType<typeof marketL1, ContractEventName<typeof marketL1>>;
-        try {
-          decoded = decodeEventLog({
-            abi: marketL1,
-            data: log.data,
-            topics: log.topics,
-          });
-        } catch (error) {
-          console.log(error);
-          continue;
-        }
-
-        const event = await this.processMingoMartMarketplaceEvent(
-          transaction,
-          createdAt,
-          decoded,
-          log
-        );
-
-        if (event) events.push(event);
+      let decoded: DecodeEventLogReturnType<typeof marketL1, ContractEventName<typeof marketL1>>;
+      try {
+        decoded = decodeEventLog({
+          abi: marketL1,
+          data: log.data,
+          topics: log.topics,
+        });
+      } catch (error) {
+        console.log(error);
+        continue;
       }
+
+      const event = await this.processMarketplaceEvent(transaction, createdAt, decoded, log, market);
+      if (event) events.push(event);
     }
 
     return events;
   }
 
   /**
-   * Processes an individual Mingo Mart marketplace event.
+   * Processes one event from a market.
    *
    * @param txn - The transaction object.
    * @param createdAt - The timestamp when the event was created.
    * @param decoded - The decoded event log.
    * @param log - The log object.
+   * @param market - The market the event is from.
    * @returns A promise that resolves to an Event object.
    */
-  async processMingoMartMarketplaceEvent(
+  async processMarketplaceEvent(
     txn: Transaction,
     createdAt: Date,
     decoded: DecodeEventLogReturnType<typeof marketL1, ContractEventName<typeof marketL1>>,
-    log: Log
+    log: Log,
+    market: Market
   ): Promise<Event> {
     const { eventName } = decoded;
     const { args } = decoded as any;
@@ -109,9 +113,9 @@ export class MarketplaceService {
     if (!marketItem) return;
 
     // Processing an old block again: the item's current listing is newer than this event
-    if (await this.storageSvc.hasLaterEvent(hashId, txn, ['native-ethscriptions', 'mingomart-market'])) return;
+    if (await this.storageSvc.hasLaterEvent(hashId, txn, ['native-ethscriptions', market.venue])) return;
 
-    // A MingoMartMarket listing is stored per seller (hashesOfferedForSale[seller][hashId]), and
+    // A listing is stored per seller (hashesOfferedForSale[seller][hashId]), and
     // the contract can't verify deposits, so anyone can list, delist or "sell" any hash under their
     // own address without touching the real owner's listing. We keep one listing per item: the one
     // created by the item's verified previous owner (see HashOffered). Sales and delistings only
@@ -120,12 +124,12 @@ export class MarketplaceService {
     if (eventName === 'HashBought') {
       const { hashId, fromAddress, toAddress, value } = args;
 
-      if (!await this.isListedBySeller(hashId, fromAddress)) return;
+      if (!await this.isListedBySeller(hashId, fromAddress, market.venue)) return;
 
       const event: Event = {
         txId: getLogEventId(txn, log.logIndex, hashId),
         type: eventName,
-        venue: 'mingomart-market',
+        venue: market.venue,
         hashId: hashId.toLowerCase(),
         from: fromAddress.toLowerCase(),
         to: toAddress.toLowerCase(),
@@ -146,12 +150,12 @@ export class MarketplaceService {
 
       // Also emitted by withdrawHash, after the item has already left escrow, so the seller can't
       // be checked against prevOwner here. The listing it removes was validated when created.
-      if (!await this.isListedBySeller(hashId, seller)) return;
+      if (!await this.isListedBySeller(hashId, seller, market.venue)) return;
 
       const event: Event = {
         txId: getLogEventId(txn, log.logIndex, hashId),
         type: eventName,
-        venue: 'mingomart-market',
+        venue: market.venue,
         hashId: hashId.toLowerCase(),
         from: seller.toLowerCase(),
         to: zeroAddress,
@@ -177,7 +181,7 @@ export class MarketplaceService {
       if (
         !marketItem.prevOwner ||
         marketItem.prevOwner.toLowerCase() !== seller.toLowerCase() ||
-        marketItem.owner?.toLowerCase() !== this.configSvc.contracts.market.l1.toLowerCase()
+        marketItem.owner?.toLowerCase() !== market.address
       ) {
 
         // Write the failed listing to a file
@@ -190,11 +194,11 @@ export class MarketplaceService {
         return;
       }
 
-      await this.storageSvc.createListing(txn, createdAt, hashId, toAddress, minValue, 'mingomart-market', false, seller);
+      await this.storageSvc.createListing(txn, createdAt, hashId, toAddress, minValue, market.venue, false, seller);
       return {
         txId: getLogEventId(txn, log.logIndex, hashId),
         type: eventName,
-        venue: 'mingomart-market',
+        venue: market.venue,
         hashId: hashId.toLowerCase(),
         from: seller?.toLowerCase(),
         to: toAddress?.toLowerCase(),
@@ -211,8 +215,8 @@ export class MarketplaceService {
   /**
    * Checks that the item has a listing and that `seller` created it.
    */
-  private async isListedBySeller(hashId: string, seller: string): Promise<boolean> {
-    const listing = await this.storageSvc.getListing(hashId, 'mingomart-market');
+  private async isListedBySeller(hashId: string, seller: string, venue: EventVenue): Promise<boolean> {
+    const listing = await this.storageSvc.getListing(hashId, venue);
     if (!listing) return false;
 
     if (!seller || listing.listedBy?.toLowerCase() !== seller.toLowerCase()) {
@@ -231,6 +235,6 @@ export class MarketplaceService {
    */
   private async saveEventAndRemoveListing(event: Event): Promise<void> {
     await this.storageSvc.addEvents([event]);
-    await this.storageSvc.removeListing(event.hashId, 'mingomart-market');
+    await this.storageSvc.removeListing(event.hashId, event.venue);
   }
 }

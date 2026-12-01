@@ -91,7 +91,7 @@ function setup(blocks: Record<number, Txn[]>) {
     { howLongAgo: () => '' } as any,
     ethscriptions,
     { processComments: none } as any,
-    { processMingoMartMarketplaceEvents: none } as any,
+    { processMarketplaceEvents: none } as any,
     { processMingoMartAuctionEvents: none } as any,
     { processExternalVenueEvents: laterStep } as any,
     { processPointsEvents: none } as any,

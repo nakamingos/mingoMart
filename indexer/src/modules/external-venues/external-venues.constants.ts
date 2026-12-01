@@ -3,6 +3,9 @@ import { parseAbi } from 'viem';
 // EtherPhunks market (L1 proxy). Unlike the off-chain-order venues, its listings and delistings
 // happen on-chain, so we track them as well as sales.
 export const ETHERPHUNKS_MARKET_ADDRESS_L1 = '0xd3418772623be1a3cc6b6d45cb46420cedd9154a' as const;
+// Floored's market (L1 proxy). It has the same events and listing rules as Mingo Mart's market, so
+// MarketplaceService processes both.
+export const FLOORED_MARKET_ADDRESS_L1 = '0x690d2bba571b9765e44951aca58aba44ca890af3' as const;
 export const ETHSCRIPTIONS_MARKET_ADDRESS_L1 = '0xd729a94d6366a4feac4a6869c8b3573cee4701a9' as const;
 export const ETCH_MARKET_ADDRESS_L1 = '0x57b8792c775d34aa96092400983c3e112fcbc296' as const;
 export const ETCH_MARKET_ORDER_EXECUTED_TOPIC = '0x93a6900c7e12c8592eb245abc171ff4709f08fcba2e290729cd16cfe71380260' as const;

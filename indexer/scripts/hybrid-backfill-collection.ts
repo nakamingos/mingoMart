@@ -48,6 +48,7 @@ import {
   EMBLEM_VAULT_METADATA_BASE_URL,
   EMBLEM_VAULT_WRAPPER_ADDRESS_L1,
   ETHERPHUNKS_MARKET_ADDRESS_L1,
+  FLOORED_MARKET_ADDRESS_L1,
   etherPhunksMarketL1,
   ETCH_MARKET_ADDRESS_L1,
   ETCH_MARKET_ORDER_EXECUTED_TOPIC,
@@ -92,6 +93,12 @@ const SUPPORTED_ETHERPHUNKS_MARKET_EVENTS = new Set([
   'PhunkOffered',
   'PhunkBought',
   'PhunkNoLongerForSale',
+  'ethscriptions_protocol_TransferEthscriptionForPreviousOwner',
+]);
+
+// Floored has the same events as Mingo Mart's market, plus ESIP-2 transfers as above.
+const SUPPORTED_FLOORED_MARKET_EVENTS = new Set([
+  ...SUPPORTED_MARKET_EVENTS,
   'ethscriptions_protocol_TransferEthscriptionForPreviousOwner',
 ]);
 
@@ -1388,6 +1395,20 @@ async function collectTransactionsForRange(params: {
     })
     : [];
 
+  const flooredMarketTransactions = params.network === 'mainnet'
+    ? await fetchCollectionScopedContractTransactions({
+      label: 'floored-market-log',
+      client: params.client,
+      address: FLOORED_MARKET_ADDRESS_L1,
+      abi: [...marketL1, ...esip2] as Abi,
+      fromBlock: params.fromBlock,
+      toBlock: params.toBlock,
+      chunkSize: params.logChunkSize,
+      supportedEvents: SUPPORTED_FLOORED_MARKET_EVENTS,
+      collectionHashIds: params.collectionHashIds,
+    })
+    : [];
+
   const auctionTransactions = params.auctionHouseAddress && !isZeroAddress(params.auctionHouseAddress)
     ? await fetchCollectionScopedContractTransactions({
       label: 'auction-log',
@@ -1463,6 +1484,7 @@ async function collectTransactionsForRange(params: {
     { name: 'transfers', transactions: filteredTransferTransactions },
     { name: 'market', transactions: marketTransactions },
     { name: 'etherphunks-market', transactions: etherPhunksMarketTransactions },
+    { name: 'floored-market', transactions: flooredMarketTransactions },
     { name: 'auction', transactions: auctionTransactions },
     { name: 'ethscriptions-market', transactions: ethscriptionsMarketTransactions },
     { name: 'etch-market', transactions: etchMarketTransactions },
@@ -1476,6 +1498,7 @@ async function collectTransactionsForRange(params: {
     filteredTransferTransactions,
     marketTransactions,
     etherPhunksMarketTransactions,
+    flooredMarketTransactions,
     auctionTransactions,
     ethscriptionsMarketTransactions,
     etchMarketTransactions,
@@ -1875,6 +1898,7 @@ async function main() {
       filteredTransferTransactions,
       marketTransactions,
       etherPhunksMarketTransactions,
+      flooredMarketTransactions,
       auctionTransactions,
       ethscriptionsMarketTransactions,
       etchMarketTransactions,
@@ -1909,6 +1933,7 @@ async function main() {
     console.log(`  Ethscriptions transfers: ${filteredTransferTransactions.length}`);
     console.log(`  Marketplace log txs: ${marketTransactions.length}`);
     console.log(`  EtherPhunks market log txs: ${etherPhunksMarketTransactions.length}`);
+    console.log(`  Floored market log txs: ${flooredMarketTransactions.length}`);
     console.log(`  Auction log txs: ${auctionTransactions.length}`);
     console.log(`  Ethscriptions market log txs: ${ethscriptionsMarketTransactions.length}`);
     console.log(`  EtchMarket sale log txs: ${etchMarketTransactions.length}`);
@@ -1964,6 +1989,7 @@ async function main() {
           filteredTransferTransactions: catchUpTransfers,
           marketTransactions: catchUpMarketTransactions,
           etherPhunksMarketTransactions: catchUpEtherPhunksMarketTransactions,
+          flooredMarketTransactions: catchUpFlooredMarketTransactions,
           auctionTransactions: catchUpAuctionTransactions,
           ethscriptionsMarketTransactions: catchUpEthscriptionsMarketTransactions,
           etchMarketTransactions: catchUpEtchMarketTransactions,
@@ -1998,6 +2024,7 @@ async function main() {
         console.log(`  Ethscriptions transfers: ${catchUpTransfers.length}`);
         console.log(`  Marketplace log txs: ${catchUpMarketTransactions.length}`);
         console.log(`  EtherPhunks market log txs: ${catchUpEtherPhunksMarketTransactions.length}`);
+        console.log(`  Floored market log txs: ${catchUpFlooredMarketTransactions.length}`);
         console.log(`  Auction log txs: ${catchUpAuctionTransactions.length}`);
         console.log(`  Ethscriptions market log txs: ${catchUpEthscriptionsMarketTransactions.length}`);
         console.log(`  EtchMarket sale log txs: ${catchUpEtchMarketTransactions.length}`);

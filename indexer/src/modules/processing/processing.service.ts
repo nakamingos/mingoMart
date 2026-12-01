@@ -171,7 +171,7 @@ export class ProcessingService {
     if (ethscriptionsEvents?.length) events.push(...ethscriptionsEvents);
 
     // Process marketplace events
-    const marketplaceEvents = await this.marketplaceSvc.processMingoMartMarketplaceEvents(
+    const marketplaceEvents = await this.marketplaceSvc.processMarketplaceEvents(
       transaction,
       receipt,
       createdAt

@@ -3,6 +3,11 @@ jest.mock('fs/promises', () => ({ mkdir: jest.fn(), writeFile: jest.fn() }));
 jest.mock('@/modules/storage/storage.service', () => ({ StorageService: class {} }));
 jest.mock('@/config/config.service', () => ({ AppConfigService: class {} }));
 
+import { encodeEventTopics, encodeAbiParameters } from 'viem';
+
+import { marketL1 } from '@/abi';
+import { FLOORED_MARKET_ADDRESS_L1 as FLOORED } from '@/modules/external-venues/external-venues.constants';
+import { EventVenue } from '@/modules/storage/models/db';
 import { MarketplaceService } from './marketplace.service';
 
 const MARKET = '0x00000000000000000000000000000000000000aa';
@@ -67,18 +72,19 @@ class FakeStorage {
   }
 }
 
-function setup() {
+function setup(market: { address: string; venue: EventVenue } = { address: MARKET, venue: 'mingomart-market' }) {
   const storage = new FakeStorage();
   const config = { contracts: { market: { l1: MARKET } } };
   const service = new MarketplaceService(config as any, storage as any);
   let logIndex = 0;
 
   const emit = (eventName: string, args: Record<string, unknown>, from = String(args.seller ?? args.fromAddress ?? RELAYER)) =>
-    service.processMingoMartMarketplaceEvent(
+    service.processMarketplaceEvent(
       { hash: '0xtx', from, blockHash: '0xblock', transactionIndex: 0, blockNumber: BigInt(1) } as any,
       new Date(0),
       { eventName, args: { hashId: HASH, ...args } } as any,
       { logIndex: logIndex++ } as any,
+      market,
     );
 
   return { storage, emit };
@@ -244,5 +250,67 @@ describe('MarketplaceService listing removal', () => {
       expect(event?.type).toBe('HashNoLongerForSale');
       expect(storage.listings.has(HASH)).toBe(false);
     });
+  });
+});
+
+describe('Floored', () => {
+  const NO_BUYER = '0x' + '0'.repeat(40);
+
+  /** A real HashOffered log, processed like a block's logs are. */
+  async function offer(chainIdL1: number, address: string, seller: string) {
+    const storage = new FakeStorage();
+    storage.items.set(HASH, { hashId: HASH, owner: FLOORED, prevOwner: SELLER });
+    const config = { chain: { chainIdL1 }, contracts: { market: { l1: MARKET } } };
+
+    const events = await new MarketplaceService(config as any, storage as any).processMarketplaceEvents(
+      { hash: '0xtx', from: seller, blockHash: '0xblock', transactionIndex: 0, blockNumber: BigInt(1) } as any,
+      {
+        logs: [{
+          address,
+          logIndex: 0,
+          topics: encodeEventTopics({
+            abi: marketL1,
+            eventName: 'HashOffered',
+            args: { hashId: HASH, seller, toAddress: NO_BUYER } as any,
+          }),
+          data: encodeAbiParameters([{ type: 'uint256' }], [BigInt(5)]),
+        }],
+      } as any,
+      new Date(0),
+    );
+    return { storage, events };
+  }
+
+  it("records a listing as Floored's, not Mingo Mart's", async () => {
+    const { storage, events } = await offer(1, FLOORED.toUpperCase().replace('0X', '0x'), SELLER);
+
+    expect(events).toMatchObject([{ type: 'HashOffered', venue: 'floored-market', from: SELLER, value: '5' }]);
+    expect(storage.otherVenueListings.get(`floored-market:${HASH}`)?.listedBy).toBe(SELLER);
+    expect(storage.listings.has(HASH)).toBe(false);
+  });
+
+  it("ignores a listing by someone who didn't deposit the item", async () => {
+    const { storage, events } = await offer(1, FLOORED, ATTACKER);
+
+    expect(events).toEqual([]);
+    expect(storage.otherVenueListings.size).toBe(0);
+  });
+
+  it('is only processed on mainnet', async () => {
+    expect((await offer(11155111, FLOORED, SELLER)).events).toEqual([]);
+  });
+
+  it("removes its own listing when sold, and leaves Mingo Mart's", async () => {
+    const { storage, emit } = setup({ address: FLOORED, venue: 'floored-market' });
+    const listing = { hashId: HASH, listedBy: SELLER, minValue: '5', toAddress: NO_BUYER };
+    storage.items.set(HASH, { hashId: HASH, owner: BUYER, prevOwner: FLOORED });
+    storage.otherVenueListings.set(`floored-market:${HASH}`, listing);
+    storage.listings.set(HASH, listing);
+
+    const event = await emit('HashBought', { fromAddress: SELLER, toAddress: BUYER, value: BigInt(5) });
+
+    expect(event).toMatchObject({ venue: 'floored-market', type: 'HashBought' });
+    expect(storage.otherVenueListings.size).toBe(0);
+    expect(storage.listings.get(HASH)).toBe(listing);
   });
 });

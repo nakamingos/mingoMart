@@ -19,6 +19,7 @@ import {
   ETHERPHUNKS_MARKET_ADDRESS_L1,
   ETHSCRIPTIONS_MARKET_ADDRESS_L1,
   ETHSCRIPTIONS_TRANSFER_PROXY_ADDRESS_L1,
+  FLOORED_MARKET_ADDRESS_L1,
   ORDEX_MARKET_ADDRESS_L1,
 } from '@/modules/external-venues/external-venues.constants';
 import { siteUrl } from '@/utils/site-url';
@@ -26,6 +27,7 @@ import { siteUrl } from '@/utils/site-url';
 /** Venue contracts that hold items in escrow; an item coming back from one isn't an acquisition. */
 const VENUE_ESCROW_ADDRESSES = [
   ETHERPHUNKS_MARKET_ADDRESS_L1,
+  FLOORED_MARKET_ADDRESS_L1,
   ETHSCRIPTIONS_MARKET_ADDRESS_L1,
   ETCH_MARKET_ADDRESS_L1,
   ORDEX_MARKET_ADDRESS_L1,
