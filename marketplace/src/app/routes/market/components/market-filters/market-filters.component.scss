@@ -14,9 +14,9 @@
 
   .filters-section {
     display: grid;
-    grid-template-columns: repeat(5, calc(20% - 1rem));
+    // As many as fit: the panel is narrower when there are comments beside it
+    grid-template-columns: repeat(auto-fill, minmax(22rem, 1fr));
     gap: 1rem;
-    justify-content: space-between;
   }
 
   .clear-filters-section {
@@ -215,18 +215,6 @@
     &.disabled {
       opacity: .5;
       pointer-events: none;
-    }
-  }
-
-  @media (max-width: 1200px) {
-    .filters-section {
-      grid-template-columns: repeat(4, calc(25% - 2rem));
-    }
-  }
-
-  @media (max-width: 1000px) {
-    .filters-section {
-      grid-template-columns: repeat(3, calc(33.33% - 2rem));
     }
   }
 
