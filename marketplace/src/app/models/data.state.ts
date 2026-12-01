@@ -11,6 +11,7 @@ export interface Collection {
   isMinting: boolean;
   mintEnabled: boolean;
   hasBackgrounds: boolean;
+  hasTransparentImages: boolean;
   notifications: boolean;
   standalone: boolean;
 
