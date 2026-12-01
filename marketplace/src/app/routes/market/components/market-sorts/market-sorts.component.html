@@ -3,6 +3,7 @@
   <div class="label">Sort:</div>
 
   <ng-select
+    fitDropdown
     class="sort"
     [ngModel]="activeSortOption()"
     (change)="setSort($event)"

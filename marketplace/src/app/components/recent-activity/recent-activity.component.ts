@@ -8,6 +8,7 @@ import { NgSelectModule } from '@ng-select/ng-select';
 import { LazyImageModule } from '@/modules/lazy-image.module';
 import { TimeagoModule } from 'ngx-timeago';
 
+import { FitDropdownDirective } from '@/directives/fit-dropdown.directive';
 import { WalletAddressDirective } from '@/directives/wallet-address.directive';
 
 import { DataService } from '@/services/data.service';
@@ -38,6 +39,7 @@ import { normalizeDefaultBackground } from '@/constants/background-color';
 
     VenueLogoComponent,
 
+    FitDropdownDirective,
     WalletAddressDirective,
     WeiToEthPipe,
   ],

@@ -9,6 +9,7 @@
           class="filter-group-wrapper">
 
           <ng-select
+            fitDropdown
             class="trait-filter"
             [items]="$any(filterData()[key])"
             [(ngModel)]="activeTraitFilters[key]"

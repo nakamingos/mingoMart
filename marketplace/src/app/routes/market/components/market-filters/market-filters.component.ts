@@ -12,6 +12,8 @@ import { NgxSliderModule, Options, ChangeContext } from '@angular-slider/ngx-sli
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { filter, tap, debounceTime, Subject, Subscription } from 'rxjs';
 
+import { FitDropdownDirective } from '@/directives/fit-dropdown.directive';
+
 import { AttributesService } from '@/services/attributes.service';
 import { GlobalState, TraitFilter } from '@/models/global-state';
 
@@ -27,6 +29,8 @@ import { selectActiveTraitFilters } from '@/state/market/market-state.selectors'
     NgSelectModule,
     NgxSliderModule,
     TitleCasePipe,
+
+    FitDropdownDirective,
   ],
   selector: 'app-market-filters',
   templateUrl: './market-filters.component.html',

@@ -5,6 +5,8 @@ import { FormsModule } from '@angular/forms';
 import { Store } from '@ngrx/store';
 import { NgSelectModule } from '@ng-select/ng-select';
 
+import { FitDropdownDirective } from '@/directives/fit-dropdown.directive';
+
 import { SortOption } from '@/models/sorts.model';;
 import { GlobalState } from '@/models/global-state';
 import { MarketType } from '@/models/market.state';
@@ -15,7 +17,9 @@ import { setActiveSort } from '@/state/market/market-state.actions';
   standalone: true,
   imports: [
     NgSelectModule,
-    FormsModule
+    FormsModule,
+
+    FitDropdownDirective,
 ],
   selector: 'app-market-sorts',
   templateUrl: './market-sorts.component.html',
