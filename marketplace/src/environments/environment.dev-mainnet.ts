@@ -25,9 +25,10 @@ export const environment: Environment = {
   auctionHouseAddress: ''.toLowerCase(),
 
   // relayUrl: 'http://10.0.0.73:3002',
-  // staticUrl: 'https://oafirqjkcmgmjononxiy.supabase.co/storage/v1/object/public',
   relayUrl: 'http://localhost:3069',
-  staticUrl: 'http://127.0.0.1:54321/storage/v1/object/public',
+  // Images and attribute files come from prod's public storage. Local storage starts out empty.
+  staticUrl: 'https://oafirqjkcmgmjononxiy.supabase.co/storage/v1/object/public',
+  // staticUrl: 'http://127.0.0.1:54321/storage/v1/object/public',
 
   // supabaseUrl: 'https://oafirqjkcmgmjononxiy.supabase.co',
   // supabaseKey: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im9hZmlycWprY21nbWpvbm9ueGl5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjM3NjkxMjIsImV4cCI6MjA3OTEyOTEyMn0.lbss8jaxkY3TT5fY9D0Gy69oZw9xkIw04CxBPq7HwL4',
