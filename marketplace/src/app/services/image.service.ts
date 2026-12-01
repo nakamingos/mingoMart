@@ -33,25 +33,33 @@ export class ImageService {
   }
 
   /**
-   * Fetches an image by SHA. Retries when storage is overloaded or failing, but not when the
-   * image doesn't exist.
+   * Fetches an image by SHA. Retries when storage is overloaded or failing, or the connection
+   * fails, but not when the image doesn't exist.
    * @param sha SHA hash of the image to fetch
    * @param signal Cancels the request and any retries
    * @returns ArrayBuffer of the image
    */
   public async fetchSupportedImageBySha(sha: string, signal?: AbortSignal): Promise<ArrayBuffer> {
     for (let attempt = 1; ; attempt++) {
-      const imageResponse = await fetch(environment.staticUrl + '/static/images/' + sha, {
-        cache: 'force-cache',
-        headers: {
-          'Cache-Control': 'max-age=31536000' // 1 year
-        },
-        signal
-      });
+      let error: ImageFetchError;
 
-      if (imageResponse.ok) return imageResponse.arrayBuffer();
+      try {
+        const imageResponse = await fetch(environment.staticUrl + '/static/images/' + sha, {
+          cache: 'force-cache',
+          headers: {
+            'Cache-Control': 'max-age=31536000' // 1 year
+          },
+          signal
+        });
 
-      const error = new ImageFetchError(sha, imageResponse.status);
+        if (imageResponse.ok) return await imageResponse.arrayBuffer();
+        error = new ImageFetchError(sha, imageResponse.status);
+      } catch (cause) {
+        // The connection failed, before or during the response
+        if (signal?.aborted) throw cause;
+        error = new ImageFetchError(sha, 0);
+      }
+
       if (!error.isTemporary || attempt > MAX_RETRIES) throw error;
 
       await new Promise((resolve) => setTimeout(resolve, imageRetryDelay(attempt)));

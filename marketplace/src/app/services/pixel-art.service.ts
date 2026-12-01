@@ -37,13 +37,10 @@ export class PixelArtService {
    * @returns 2D array of colors
    */
   private convertUpngToPixelArtFormat(png: any): string[][] {
-    const { width, height, data, ctype } = png;
+    const { width, height } = png;
     const pixelArtData: string[][] = [];
 
-    // UPNG.decode returns compressed data, we need to convert to RGBA first
-    // Convert to RGBA format using UPNG.toRGBA8
-    const rgbaBuffer = UPNG.toRGBA8(png);
-    const rgbaData = new Uint8Array(rgbaBuffer[0]); // First frame for static images
+    const rgbaData = this.toRgba(png);
 
     for (let y = 0; y < height; y++) {
       const row: string[] = [];
@@ -61,6 +58,27 @@ export class PixelArtService {
     }
 
     return pixelArtData;
+  }
+
+  /**
+   * Converts a decoded PNG to RGBA. Only includes the first frame.
+   *
+   * Every fully transparent pixel becomes #00000000, which isn't drawn. Some have other colors, like
+   * the data hidden in some Misprint Mingos, and would be drawn as solid.
+   *
+   * A grayscale PNG (color type 0) can make one shade transparent. UPNG ignores it if it's 0
+   * (black), because it checks whether the value is truthy, so those pixels would be solid black.
+   */
+  private toRgba(png: any): Uint8Array {
+    const rgba = new Uint8Array(UPNG.toRGBA8(png)[0]);
+
+    const isBlackTransparent = png.ctype === 0 && png.tabs.tRNS === 0;
+
+    for (let i = 0; i < rgba.length; i += 4) {
+      if (rgba[i + 3] === 0 || (isBlackTransparent && rgba[i] === 0)) rgba.fill(0, i, i + 4);
+    }
+
+    return rgba;
   }
 
   /**
@@ -123,8 +141,7 @@ export class PixelArtService {
   stripColorsToPngDataUri(buffer: ArrayBuffer, slug: string): string {
     const png = UPNG.decode(buffer);
     const { width, height } = png;
-    const rgbaBuffer = UPNG.toRGBA8(png);
-    const rgbaData = new Uint8Array(rgbaBuffer[0]);
+    const rgbaData = this.toRgba(png);
     const outputData = new Uint8Array(rgbaData.length);
     const allFills: string[] = [];
     // See stripColors(): this used to collect left-edge/background fills, but

@@ -12,15 +12,15 @@ export function imageRetryDelay(attempt: number): number {
   return delay * (0.75 + Math.random() * 0.5);
 }
 
-/** An image request that got an error response. */
+/** An image request that got an error response, or no response (status 0). */
 export class ImageFetchError extends Error {
   constructor(sha: string, readonly status: number) {
     super(`Failed to fetch image ${sha}: ${status}`);
     this.name = 'ImageFetchError';
   }
 
-  /** Storage is overloaded or failing, so the image may well exist. */
+  /** Storage is overloaded or failing, or the connection failed, so the image may well exist. */
   get isTemporary(): boolean {
-    return this.status === 429 || this.status >= 500;
+    return this.status === 0 || this.status === 429 || this.status >= 500;
   }
 }

@@ -264,8 +264,8 @@ export class SplashComponent {
     try {
       return await this.imageSvc.fetchSupportedImageBySha(`${sha}_transparent`, signal);
     } catch (error) {
-      // Only a missing transparent version falls back. If storage is overloaded, a second
-      // request would add to the load.
+      // Only a missing transparent version falls back. If storage is overloaded or the connection
+      // failed, it probably exists, and the regular image's background would show in the banner.
       if (signal.aborted || (error instanceof ImageFetchError && error.isTemporary)) throw error;
       return this.imageSvc.fetchSupportedImageBySha(sha, signal);
     }
