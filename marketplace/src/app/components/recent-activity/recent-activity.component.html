@@ -57,14 +57,14 @@
               event.to && (
                 event.type === 'transfer' ||
                 event.type === 'created' ||
-                event.type === 'bridgeIn'
+                event.type === 'bridgeIn' ||
+                event.type === 'wrapped'
               )
             ) {
               <app-address [address]="event.to" />
             } @else if (
               event.type === 'bridgeOut' ||
               event.type === 'AuctionCreated' ||
-              event.type === 'wrapped' ||
               event.type === 'unwrapped'
             ) {
               <app-address [address]="event.from" />
@@ -75,6 +75,7 @@
               event.type !== 'transfer' &&
               event.type !== 'created' &&
               event.type !== 'bridgeIn' &&
+              event.value &&
               event.type !== 'bridgeOut'
             ) {
               <span class="label-value">

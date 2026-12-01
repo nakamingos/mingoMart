@@ -63,6 +63,8 @@ export class RecentActivityComponent {
     { label: 'Auction Settled', value: 'AuctionSettled' },
     // { label: 'Bid Entered', value: 'HashBidEntered' },
     // { label: 'Bid Withdrawn', value: 'HashBidWithdrawn' },
+    { label: 'Wrapped', value: 'wrapped' },
+    { label: 'Unwrapped', value: 'unwrapped' },
     // { label: 'Bridged', value: 'bridgeOut' },
     // { label: 'Bridged', value: 'bridgeIn' },
 
