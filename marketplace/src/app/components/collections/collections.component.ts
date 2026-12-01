@@ -11,7 +11,7 @@ import { normalizeDefaultBackground } from '@/constants/background-color';
 
 import { MarketItemGridComponent } from '../market-item-grid/market-item-grid.component';
 import { selectCollections } from '@/state/data/data-state.selectors';
-import { filter, map } from 'rxjs';
+import { filter } from 'rxjs';
 
 @Component({
   standalone: true,
@@ -30,12 +30,8 @@ import { filter, map } from 'rxjs';
 export class CollectionsComponent {
 
   collections$ = this.store.select(selectCollections).pipe(
-    filter(collections => !!collections),
-    map(collections => {
-      // remove first item in array
-      return collections.slice(1);
-    })
-  )
+    filter(collections => !!collections)
+  );
 
   SortOption = SortOption;
 
