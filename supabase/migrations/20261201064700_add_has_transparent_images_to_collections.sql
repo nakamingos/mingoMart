@@ -11,7 +11,7 @@ ADD COLUMN "hasTransparentImages" boolean NOT NULL DEFAULT true;
 
 UPDATE public.collections
 SET "hasTransparentImages" = false
-WHERE slug IN ('24px', 'ethereum-punks', 'moonbirds', 'nml-death-certificates');
+WHERE slug IN ('24px', 'ethereum-punks', 'nml-death-certificates');
 
 -- Return the new setting; nothing else in these functions changes.
 CREATE OR REPLACE FUNCTION public.fetch_collections_with_previews(preview_limit integer DEFAULT 25, show_inactive boolean DEFAULT false)
