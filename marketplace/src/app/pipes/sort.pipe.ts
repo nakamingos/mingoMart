@@ -30,12 +30,14 @@ export class SortPipe implements PipeTransform {
 
     let sorted = [...value];
 
-    if (sort === SortOption.PRICE_LOW) {
-      sorted = sorted.sort((a, b) => this.priceComparison(a, b, true));
-    }
+    if (sort === SortOption.PRICE_LOW || sort === SortOption.PRICE_HIGH) {
+      const isLowToHigh = sort === SortOption.PRICE_LOW;
 
-    if (sort === SortOption.PRICE_HIGH) {
-      sorted = sorted.sort((a, b) => this.priceComparison(a, b, false));
+      sorted = sorted.sort((a, b) =>
+        // Owned items held by other markets come first
+        (marketType === 'owned' ? Number(!!b.escrowVenue) - Number(!!a.escrowVenue) : 0)
+        || this.priceComparison(a, b, isLowToHigh)
+      );
     }
 
     if (sort === SortOption.RECENTLY_LISTED) {
@@ -93,15 +95,15 @@ export class SortPipe implements PipeTransform {
   };
 
   /**
-   * Compare two market items based on their price
+   * Compare two market items based on their price, here or on the market that holds them
    * @param a - The first MarketItem
    * @param b - The second MarketItem
    * @param isLowToHigh - Whether to sort in low-to-high order
    * @returns A number indicating the order of the two market items
    */
   private priceComparison = (a: MarketItem, b: MarketItem, isLowToHigh: boolean) => {
-    const aPrice = Number(a.listing?.minValue || '0');
-    const bPrice = Number(b.listing?.minValue || '0');
+    const aPrice = Number((a.listing ?? a.externalListing)?.minValue || '0');
+    const bPrice = Number((b.listing ?? b.externalListing)?.minValue || '0');
 
     // Items without prices should always be last
     if (!aPrice && !bPrice) return 0; // Both have no price, maintain order
