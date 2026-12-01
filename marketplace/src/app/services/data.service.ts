@@ -3,7 +3,7 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 
 import { Store } from '@ngrx/store';
 
-import { createClient, RealtimePostgresUpdatePayload, RealtimePostgresInsertPayload } from '@supabase/supabase-js'
+import { createClient, RealtimeChannel, RealtimePostgresUpdatePayload, RealtimePostgresInsertPayload } from '@supabase/supabase-js'
 
 import { Observable, of, from, forkJoin, firstValueFrom, EMPTY, timer, merge, filter, share, catchError, debounceTime, expand, map, reduce, switchMap, tap, distinctUntilChanged, BehaviorSubject, defer, retry } from 'rxjs';
 
@@ -36,6 +36,8 @@ export class DataService {
   staticUrl = environment.staticUrl;
   escrowAddress = environment.marketAddress;
 
+  private channelCount = 0;
+
   walletAddress$ = this.store.select(state => state.appState.walletAddress);
 
   constructor(
@@ -56,6 +58,16 @@ export class DataService {
     this.fetchUSDPrice().pipe(
       tap((res) => this.store.dispatch(dataStateActions.setUsd({ usd: res }))),
     ).subscribe();
+  }
+
+  /**
+   * Opens a realtime channel with its own name. If a name is already in use, Supabase returns the
+   * existing channel, then throws when another database listener is added to it.
+   * The name is only a label: the listeners decide which changes arrive.
+   * @param name Start of the channel name
+   */
+  private openChannel(name: string): RealtimeChannel {
+    return supabase.channel(`${name}-${++this.channelCount}`);
   }
 
   /**
@@ -80,8 +92,7 @@ export class DataService {
     );
 
     const changes$ = new Observable(subscriber => {
-      const channel = supabase
-        .channel('_global_config')
+      const channel = this.openChannel('_global_config')
         .on(
           'postgres_changes',
           {
@@ -122,8 +133,7 @@ export class DataService {
 
     // Realtime changes
     const changes$ = new Observable<number>(subscriber => {
-      const channel = supabase
-        .channel('blocks')
+      const channel = this.openChannel('blocks')
         .on(
           'postgres_changes',
           {
@@ -278,8 +288,7 @@ export class DataService {
   private watchEthscriptionsBySlug(slug: string) {
     if (!this.ethscriptionChannels.has(slug)) {
       const channel$ = new Observable<void>((subscriber) => {
-        const channel = supabase
-          .channel(`ethscriptions_changes__${slug}`)
+        const channel = this.openChannel(`ethscriptions_changes__${slug}`)
           .on(
             'postgres_changes',
             {
@@ -657,8 +666,7 @@ export class DataService {
    */
   private watchEventsByHashId(hashId: string) {
     return new Observable<void>((subscriber) => {
-      const channel = supabase
-        .channel(`events_changes__${hashId}`)
+      const channel = this.openChannel(`events_changes__${hashId}`)
         .on(
           'postgres_changes',
           {
@@ -938,8 +946,7 @@ export class DataService {
 
     // Realtime changes
     const changes$ = new Observable<Collection[]>(subscriber => {
-      const channel = supabase
-        .channel('collections_changes')
+      const channel = this.openChannel('collections_changes')
         .on(
           'postgres_changes',
           {
@@ -1086,8 +1093,7 @@ export class DataService {
 
     // Realtime changes - watch both auctions and ethscriptions tables
     const changes$ = new Observable<void>(subscriber => {
-      const channel = supabase
-        .channel(`auctions_changes__${slug}`)
+      const channel = this.openChannel(`auctions_changes__${slug}`)
         .on(
           'postgres_changes',
           {
@@ -1151,8 +1157,7 @@ export class DataService {
     }
 
     const channel$ = new Observable<void>((subscriber) => {
-      const channel = supabase
-        .channel(`auctionBids_changes__${auctionId}`)
+      const channel = this.openChannel(`auctionBids_changes__${auctionId}`)
         .on('postgres_changes', { event: '*', schema: 'public', table: 'auctionBids' + this.suffix, filter: `auctionId=eq.${auctionId}` }, (payload) => {
           subscriber.next();
         })
@@ -1293,8 +1298,7 @@ export class DataService {
     };
 
     return new Observable(subscriber => {
-      const subscription = supabase
-        .channel('comments')
+      const subscription = this.openChannel('comments')
         .on('postgres_changes',
           { event: 'INSERT', schema: 'public', table },
           (payload) => {
