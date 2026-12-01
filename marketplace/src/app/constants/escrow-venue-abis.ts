@@ -7,6 +7,17 @@ export const etherPhunksMarketAbi = parseAbi([
   'function withdrawPhunk(bytes32 phunkId)',
   'function withdrawBatchPhunks(bytes32[] phunkIds)',
   'function phunkNoLongerForSale(bytes32 phunkId)',
+]);
+
+/** Floored's market (implementation unverified). It has the same functions as Mingo Mart's market. */
+export const flooredMarketAbi = parseAbi([
+  'function withdrawHash(bytes32 hashId)',
+  'function withdrawBatchHashes(bytes32[] hashIds)',
+  'function hashNoLongerForSale(bytes32 hashId)',
+]);
+
+/** For markets that hold sale proceeds until the seller claims them. */
+export const venueProceedsAbi = parseAbi([
   'function withdraw()',
   'function pendingWithdrawals(address) view returns (uint256)',
 ]);

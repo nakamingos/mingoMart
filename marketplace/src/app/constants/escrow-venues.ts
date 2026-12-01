@@ -1,7 +1,13 @@
 import { EventVenue } from '@/models/global-state';
 import { environment } from '@environments/environment';
 
-export { etchMarketAbi, etherPhunksMarketAbi, ethscriptionsMarketAbi } from './escrow-venue-abis';
+export {
+  etchMarketAbi,
+  etherPhunksMarketAbi,
+  ethscriptionsMarketAbi,
+  flooredMarketAbi,
+  venueProceedsAbi,
+} from './escrow-venue-abis';
 
 /**
  * Other markets' escrow contracts, and what Mingo Mart lets a depositor do with an item held there.
@@ -15,7 +21,7 @@ export { etchMarketAbi, etherPhunksMarketAbi, ethscriptionsMarketAbi } from './e
  */
 export type ExternalEscrowVenue = Extract<
   EventVenue,
-  'etherphunks-market' | 'etch-market' | 'ethscriptions-market' | 'ordex-market'
+  'etherphunks-market' | 'floored-market' | 'etch-market' | 'ethscriptions-market' | 'ordex-market'
 >;
 
 export interface ExternalEscrow {
@@ -37,6 +43,14 @@ const MAINNET_ESCROWS: ExternalEscrow[] = [
   {
     venue: 'etherphunks-market',
     address: '0xd3418772623be1a3cc6b6d45cb46420cedd9154a',
+    canWithdraw: true,
+    canBatchWithdraw: true,
+    canDelist: true,
+    canClaimProceeds: true,
+  },
+  {
+    venue: 'floored-market',
+    address: '0x690d2bba571b9765e44951aca58aba44ca890af3',
     canWithdraw: true,
     canBatchWithdraw: true,
     canDelist: true,

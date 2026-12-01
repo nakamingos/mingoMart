@@ -5,6 +5,7 @@ export const eventVenueLabels: Record<EventVenue, string> = {
   'mingomart-market': 'Mingo Mart',
   'mingomart-auction': 'Mingo Mart Auctions',
   'etherphunks-market': 'EtherPhunks',
+  'floored-market': 'Floored',
   'ethscriptions-market': 'Ethscriptions.com',
   'etch-market': 'Etch',
   'ordex-market': 'Ordex',
@@ -16,6 +17,7 @@ export const eventVenueLabels: Record<EventVenue, string> = {
 const eventVenueLogos: Partial<Record<EventVenue, string>> = {
   'native-ethscriptions': '/venues/ethscriptions.svg',
   'etherphunks-market': '/venues/etherphunks.svg',
+  'floored-market': '/venues/floored.svg',
   'ethscriptions-market': '/venues/ethscriptions.svg',
   'etch-market': '/venues/etch.svg',
   'ordex-market': '/venues/ordex.svg',

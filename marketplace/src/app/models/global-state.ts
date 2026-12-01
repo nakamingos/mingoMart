@@ -215,6 +215,7 @@ export type EventVenue =
   | 'mingomart-market'
   | 'mingomart-auction'
   | 'etherphunks-market'
+  | 'floored-market'
   | 'ethscriptions-market'
   | 'etch-market'
   | 'ordex-market'

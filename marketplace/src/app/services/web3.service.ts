@@ -31,6 +31,8 @@ import {
   etchMarketAbi,
   etherPhunksMarketAbi,
   ethscriptionsMarketAbi,
+  flooredMarketAbi,
+  venueProceedsAbi,
   getExternalEscrowByVenue,
 } from '@/constants/escrow-venues';
 
@@ -451,6 +453,10 @@ export class Web3Service {
         return ids.length === 1
           ? this.writeVenueContract(escrow, etherPhunksMarketAbi, 'withdrawPhunk', [ids[0]])
           : this.writeVenueContract(escrow, etherPhunksMarketAbi, 'withdrawBatchPhunks', [ids]);
+      case 'floored-market':
+        return ids.length === 1
+          ? this.writeVenueContract(escrow, flooredMarketAbi, 'withdrawHash', [ids[0]])
+          : this.writeVenueContract(escrow, flooredMarketAbi, 'withdrawBatchHashes', [ids]);
       case 'etch-market':
         return ids.length === 1
           ? this.writeVenueContract(escrow, etchMarketAbi, 'withdrawEthscription', [ids[0], BigInt(0), '0x'])
@@ -466,8 +472,15 @@ export class Web3Service {
   /** Cancels the connected wallet's listing at another market, leaving the item in its escrow. */
   async delistOnVenue(venue: ExternalEscrowVenue, hashId: string): Promise<string | undefined> {
     const escrow = this.requireEscrow(venue, 'canDelist');
-    if (venue !== 'etherphunks-market') throw new Error(`Delisting on ${venue} is not supported`);
-    return this.writeVenueContract(escrow, etherPhunksMarketAbi, 'phunkNoLongerForSale', [hashId as `0x${string}`]);
+    const id = hashId as `0x${string}`;
+    switch (venue) {
+      case 'etherphunks-market':
+        return this.writeVenueContract(escrow, etherPhunksMarketAbi, 'phunkNoLongerForSale', [id]);
+      case 'floored-market':
+        return this.writeVenueContract(escrow, flooredMarketAbi, 'hashNoLongerForSale', [id]);
+      default:
+        throw new Error(`Delisting on ${venue} is not supported`);
+    }
   }
 
   /** Sale proceeds `address` can still claim from another market (0 if none or unsupported). */
@@ -477,7 +490,7 @@ export class Web3Service {
     try {
       return await readContract(this.l1Client, {
         address: escrow.address,
-        abi: etherPhunksMarketAbi,
+        abi: venueProceedsAbi,
         functionName: 'pendingWithdrawals',
         args: [address as `0x${string}`],
       }) as bigint;
@@ -490,7 +503,7 @@ export class Web3Service {
   /** Claims the connected wallet's sale proceeds from another market. */
   async claimVenueProceeds(venue: ExternalEscrowVenue): Promise<string | undefined> {
     const escrow = this.requireEscrow(venue, 'canClaimProceeds');
-    return this.writeVenueContract(escrow, etherPhunksMarketAbi, 'withdraw', []);
+    return this.writeVenueContract(escrow, venueProceedsAbi, 'withdraw', []);
   }
 
   private requireEscrow(venue: ExternalEscrowVenue, capability: keyof ExternalEscrow): ExternalEscrow {

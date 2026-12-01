@@ -12,6 +12,7 @@
  * fixtures.json (pick current depositors from the DB; items must still be escrowed on the fork):
  *   {
  *     "etherphunks":  { "depositor": "0x…", "hashIds": ["0x…", …], "listed": "0x…" | null },
+ *     "floored":      { "depositor": "0x…", "hashIds": ["0x…", …], "listed": "0x…", "sale": { "seller": "0x…", "hashId": "0x…" } },
  *     "etch":         { "depositor": "0x…", "hashIds": ["0x…", "0x…"] },
  *     "ethscriptions":{ "depositor": "0x…", "hashIds": ["0x…"] },
  *     "etherphunksSellers": ["0x…", …]   // candidates for unclaimed proceeds
@@ -25,11 +26,12 @@ import {
 import { mainnet } from 'viem/chains';
 
 import {
-  etchMarketAbi, etherPhunksMarketAbi, ethscriptionsMarketAbi,
+  etchMarketAbi, etherPhunksMarketAbi, ethscriptionsMarketAbi, flooredMarketAbi, venueProceedsAbi,
 } from '../src/app/constants/escrow-venue-abis';
 
 const RPC_URL = process.env.FORK_RPC_URL || 'http://127.0.0.1:8546';
 const ETHERPHUNKS = '0xd3418772623be1a3cc6b6d45cb46420cedd9154a' as Hex;
+const FLOORED = '0x690d2bba571b9765e44951aca58aba44ca890af3' as Hex;
 const ETCH = '0x57b8792c775d34aa96092400983c3e112fcbc296' as Hex;
 const ETHSCRIPTIONS = '0xd729a94d6366a4feac4a6869c8b3573cee4701a9' as Hex;
 const STRANGER = '0x000000000000000000000000000000000000dead' as Hex;
@@ -38,6 +40,11 @@ const ESIP2_TOPIC = keccak256(toBytes('ethscriptions_protocol_TransferEthscripti
 /** Read-only helpers for checking state; not used by the frontend. */
 const etherPhunksReadAbi = parseAbi([
   'function phunksOfferedForSale(bytes32) view returns (bool isForSale, bytes32 phunkId, address seller, uint256 minValue, address onlySellTo)',
+]);
+
+const flooredTestAbi = parseAbi([
+  'function hashesOfferedForSale(address, bytes32) view returns (bool isForSale, bytes32 hashId, address seller, uint256 minValue, address onlySellTo)',
+  'function batchBuyHash(address[] previousOwners, bytes32[] hashIds, uint256[] minSalePricesInWei) payable',
 ]);
 
 type RawLog = { address: string; topics: readonly Hex[] };
@@ -64,9 +71,9 @@ async function asAccount(address: Hex) {
 }
 
 /** Sends a call from `from` and returns the receipt (throws on revert). */
-async function send(from: Hex, address: Hex, abi: readonly unknown[], functionName: string, args: unknown[]) {
+async function send(from: Hex, address: Hex, abi: readonly unknown[], functionName: string, args: unknown[], value?: bigint) {
   const wallet = await asAccount(from);
-  const { request } = await publicClient.simulateContract({ account: from, address, abi: abi as any, functionName, args } as any);
+  const { request } = await publicClient.simulateContract({ account: from, address, abi: abi as any, functionName, args, value } as any);
   const hash: Hex = await wallet.writeContract(request);
   const receipt = await publicClient.waitForTransactionReceipt({ hash });
   if (receipt.status !== 'success') throw new Error(`${functionName} reverted`);
@@ -130,20 +137,58 @@ async function main() {
 
     let claimed = false;
     for (const seller of fixtures.etherphunksSellers as Hex[]) {
-      const pending = await publicClient.readContract({ address: ETHERPHUNKS, abi: etherPhunksMarketAbi, functionName: 'pendingWithdrawals', args: [seller] });
+      const pending = await publicClient.readContract({ address: ETHERPHUNKS, abi: venueProceedsAbi, functionName: 'pendingWithdrawals', args: [seller] });
       if (pending === BigInt(0)) continue;
       await asAccount(seller);
       const balanceBefore = await publicClient.getBalance({ address: seller });
-      const receipt = await send(seller, ETHERPHUNKS, etherPhunksMarketAbi, 'withdraw', []);
+      const receipt = await send(seller, ETHERPHUNKS, venueProceedsAbi, 'withdraw', []);
       const balanceAfter = await publicClient.getBalance({ address: seller });
       const gas = receipt.gasUsed * receipt.effectiveGasPrice;
-      const left = await publicClient.readContract({ address: ETHERPHUNKS, abi: etherPhunksMarketAbi, functionName: 'pendingWithdrawals', args: [seller] });
+      const left = await publicClient.readContract({ address: ETHERPHUNKS, abi: venueProceedsAbi, functionName: 'pendingWithdrawals', args: [seller] });
       check(balanceAfter - balanceBefore + gas === pending && left === BigInt(0),
         `withdraw() pays a seller their unclaimed ${Number(pending) / 1e18} ETH`);
       claimed = true;
       break;
     }
     if (!claimed) console.log('  - no candidate seller has unclaimed proceeds; claim not exercised');
+  }
+
+  // Floored ---------------------------------------------------------------------------------------
+  {
+    const { depositor, hashIds, listed, sale } = fixtures.floored;
+    console.log(`\nFloored (depositor ${depositor}, ${hashIds.length} items)`);
+    const offer = (seller: Hex, hashId: Hex) => publicClient.readContract({
+      address: FLOORED, abi: flooredTestAbi, functionName: 'hashesOfferedForSale', args: [seller, hashId],
+    });
+
+    check(await reverts(STRANGER, FLOORED, flooredMarketAbi, 'withdrawHash', [hashIds[0]]),
+      'someone else cannot withdraw the item (reverts)');
+
+    check((await offer(depositor, listed))[0] === true, 'the listed item is for sale before delisting');
+    const delisted = await send(depositor, FLOORED, flooredMarketAbi, 'hashNoLongerForSale', [listed]);
+    check((await offer(depositor, listed))[0] === false && !releases(delisted.logs, FLOORED).length,
+      'hashNoLongerForSale delists it (item stays in escrow)');
+
+    const [first, ...rest] = hashIds as Hex[];
+    const single = await send(depositor, FLOORED, flooredMarketAbi, 'withdrawHash', [first]);
+    check(releasedTo(single.logs, FLOORED, depositor, [first]), 'withdrawHash releases the item to the depositor');
+    const batch = await send(depositor, FLOORED, flooredMarketAbi, 'withdrawBatchHashes', [rest]);
+    check(releasedTo(batch.logs, FLOORED, depositor, rest), `withdrawBatchHashes releases ${rest.length} item(s) to the depositor`);
+
+    // Buy an item, so its seller has proceeds to claim
+    const price = (await offer(sale.seller, sale.hashId))[3];
+    const pendingOf = () => publicClient.readContract({ address: FLOORED, abi: venueProceedsAbi, functionName: 'pendingWithdrawals', args: [sale.seller] });
+    const pendingBefore = await pendingOf();
+    await send(STRANGER, FLOORED, flooredTestAbi, 'batchBuyHash', [[sale.seller], [sale.hashId], [price]], price);
+    const pending = await pendingOf();
+    check(pending > pendingBefore, `a ${Number(price) / 1e18} ETH sale leaves proceeds to claim`, pending);
+
+    await asAccount(sale.seller);
+    const balanceBefore = await publicClient.getBalance({ address: sale.seller });
+    const receipt = await send(sale.seller, FLOORED, venueProceedsAbi, 'withdraw', []);
+    const gas = receipt.gasUsed * receipt.effectiveGasPrice;
+    check(await publicClient.getBalance({ address: sale.seller }) - balanceBefore + gas === pending && await pendingOf() === BigInt(0),
+      `withdraw() pays the seller their ${Number(pending) / 1e18} ETH`);
   }
 
   // Etch -----------------------------------------------------------------------------------------

@@ -10,6 +10,9 @@ import { GlobalState, Notification } from '@/models/global-state';
 
 import { Web3Service } from '@/services/web3.service';
 
+import { ExternalEscrowVenue, externalEscrows } from '@/constants/escrow-venues';
+import { getEventVenueLabel } from '@/constants/event-venues';
+
 import { MarketItemGridComponent } from '@/components/market-item-grid/market-item-grid.component';
 import { NotificationComponent } from '@/components/notifications/notification/notification.component';
 import { LeaderboardComponent } from '@/components/leaderboard/leaderboard.component';
@@ -89,13 +92,12 @@ export class MenuComponent {
   isMobile$ = this.store.select(appStateSelectors.selectIsMobile);
   hasWithdrawal$ = this.store.select(appStateSelectors.selectHasWithdrawal);
 
-  /** Unclaimed EtherPhunks sale proceeds in ETH, or null when there are none (button hidden). */
-  private refreshEtherPhunksProceeds$ = new BehaviorSubject<void>(undefined);
-  etherPhunksProceeds$ = combineLatest([this.address$, this.refreshEtherPhunksProceeds$]).pipe(
-    switchMap(([address]) => address
-      ? from(this.web3Svc.getVenueProceeds('etherphunks-market', address))
-      : of(BigInt(0))),
-    map((wei: bigint) => wei > BigInt(0) ? this.web3Svc.weiToEth(wei) : null),
+  venueLabel = getEventVenueLabel;
+
+  /** Other markets where the wallet has unclaimed sale proceeds, in ETH. */
+  private refreshVenueProceeds$ = new BehaviorSubject<void>(undefined);
+  venueProceeds$ = combineLatest([this.address$, this.refreshVenueProceeds$]).pipe(
+    switchMap(([address]) => address ? from(this.getVenueProceeds(address)) : of([])),
   );
 
   leaderboard$ = this.store.select(dataStateSelectors.selectLeaderboard);
@@ -158,19 +160,31 @@ export class MenuComponent {
     this.store.dispatch(appStateActions.checkHasWithdrawal());
   }
 
-  /** Claims the wallet's unclaimed sale proceeds from the EtherPhunks market. */
-  async claimEtherPhunksProceeds(): Promise<void> {
+  private async getVenueProceeds(address: string): Promise<{ venue: ExternalEscrowVenue; eth: string }[]> {
+    const proceeds = await Promise.all(
+      externalEscrows
+        .filter(({ canClaimProceeds }) => canClaimProceeds)
+        .map(async ({ venue }) => ({ venue, wei: await this.web3Svc.getVenueProceeds(venue, address) }))
+    );
+
+    return proceeds
+      .filter(({ wei }) => wei > BigInt(0))
+      .map(({ venue, wei }) => ({ venue, eth: this.web3Svc.weiToEth(wei) }));
+  }
+
+  /** Claims the wallet's unclaimed sale proceeds from another market. */
+  async claimVenueProceeds(venue: ExternalEscrowVenue): Promise<void> {
     let notification: Notification = {
-      id: 'claimVenueProceeds-etherphunks-market-' + Date.now(),
+      id: `claimVenueProceeds-${venue}-${Date.now()}`,
       timestamp: Date.now(),
       type: 'wallet',
       function: 'claimVenueProceeds',
-      venue: 'etherphunks-market',
+      venue,
     };
     this.store.dispatch(upsertNotification({ notification }));
 
     try {
-      const hash = await this.web3Svc.claimVenueProceeds('etherphunks-market');
+      const hash = await this.web3Svc.claimVenueProceeds(venue);
       if (!hash) throw new Error('Could not process transaction');
       notification = { ...notification, type: 'pending', hash };
       this.store.dispatch(upsertNotification({ notification }));
@@ -183,7 +197,7 @@ export class MenuComponent {
       notification = { ...notification, type: 'error', detail: err };
       this.store.dispatch(upsertNotification({ notification }));
     } finally {
-      this.refreshEtherPhunksProceeds$.next();
+      this.refreshVenueProceeds$.next();
     }
   }
 
