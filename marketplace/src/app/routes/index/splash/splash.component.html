@@ -1,12 +1,15 @@
+@let images = (imageArray$ | async) || defaultImages;
+
 <div
   #imagesWrapper
   class="images-wrapper"
+  [class.even]="images.length % 2 === 0"
   [class.mint-mode]="collection()?.isMinting"
   [class.is-minting]="!!mintImage() && collection()?.isMinting"
   [class.has-center-image]="!!centerImage()">
 
   @for (
-    image of (imageArray$ | async) || defaultImages;
+    image of images;
     track image.src + image.type + idx;
     let idx = $index;
   ) {

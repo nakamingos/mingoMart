@@ -41,6 +41,15 @@
     }
   }
 
+  // The middle of an even row is between two images. On screens too narrow for both, move the row
+  // by half an image to center one instead (the one centerIndexFor() picks).
+  @media (max-width: 639px) {
+    &.even {
+      position: relative;
+      left: calc(var(--inscription-size) / -2);
+    }
+  }
+
   &.mint-mode {
     .image-wrapper {
       opacity: 1;
