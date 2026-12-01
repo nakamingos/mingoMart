@@ -10,6 +10,8 @@
 }
 
 .ng-select {
+  --ng-select-input-text: rgba(var(--dark-text), 1);
+
   outline: none !important;
 
   .ng-select-container {
@@ -59,6 +61,11 @@
 
   .ng-clear-wrapper {
     color: rgba(var(--text-color), 1);
+  }
+
+  &.ng-select-single:not(.ng-select-searchable) .ng-value {
+    // ng-select ignores clicks on the selected value, so let them through to open the menu
+    pointer-events: none;
   }
 
   &.ng-select-opened {
