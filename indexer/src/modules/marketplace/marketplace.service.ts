@@ -9,6 +9,8 @@ import { StorageService } from '@/modules/storage/storage.service';
 import { AppConfigService } from '@/config/config.service';
 
 import { Event } from '@/modules/storage/models/db';
+
+import { getLogEventId } from '@/utils/event-id';
 import { mkdir, writeFile } from 'fs/promises';
 
 @Injectable()
@@ -106,6 +108,9 @@ export class MarketplaceService {
     const marketItem = await this.storageSvc.checkEthscriptionExistsByHashId(hashId);
     if (!marketItem) return;
 
+    // Processing an old block again: the item's current listing is newer than this event
+    if (await this.storageSvc.hasLaterEvent(hashId, txn, ['native-ethscriptions', 'mingomart-market'])) return;
+
     // A MingoMartMarket listing is stored per seller (hashesOfferedForSale[seller][hashId]), and
     // the contract can't verify deposits, so anyone can list, delist or "sell" any hash under their
     // own address without touching the real owner's listing. We keep one listing per item: the one
@@ -115,11 +120,10 @@ export class MarketplaceService {
     if (eventName === 'HashBought') {
       const { hashId, fromAddress, toAddress, value } = args;
 
-      const removedListing = await this.removeListingFromSeller(hashId, fromAddress);
-      if (!removedListing) return;
+      if (!await this.isListedBySeller(hashId, fromAddress)) return;
 
-      return {
-        txId: txn.hash + log.logIndex,
+      const event: Event = {
+        txId: getLogEventId(txn, log.logIndex, hashId),
         type: eventName,
         venue: 'mingomart-market',
         hashId: hashId.toLowerCase(),
@@ -132,6 +136,9 @@ export class MarketplaceService {
         blockTimestamp: createdAt,
         value: value.toString(),
       };
+
+      await this.saveEventAndRemoveListing(event);
+      return event;
     }
 
     if (eventName === 'HashNoLongerForSale') {
@@ -139,11 +146,10 @@ export class MarketplaceService {
 
       // Also emitted by withdrawHash, after the item has already left escrow, so the seller can't
       // be checked against prevOwner here. The listing it removes was validated when created.
-      const removedListing = await this.removeListingFromSeller(hashId, seller);
-      if (!removedListing) return;
+      if (!await this.isListedBySeller(hashId, seller)) return;
 
-      return {
-        txId: txn.hash + log.logIndex,
+      const event: Event = {
+        txId: getLogEventId(txn, log.logIndex, hashId),
         type: eventName,
         venue: 'mingomart-market',
         hashId: hashId.toLowerCase(),
@@ -156,6 +162,9 @@ export class MarketplaceService {
         blockTimestamp: createdAt,
         value: BigInt(0).toString(),
       };
+
+      await this.saveEventAndRemoveListing(event);
+      return event;
     }
 
     if (eventName === 'HashOffered') {
@@ -183,7 +192,7 @@ export class MarketplaceService {
 
       await this.storageSvc.createListing(txn, createdAt, hashId, toAddress, minValue, 'mingomart-market', false, seller);
       return {
-        txId: txn.hash + log.logIndex,
+        txId: getLogEventId(txn, log.logIndex, hashId),
         type: eventName,
         venue: 'mingomart-market',
         hashId: hashId.toLowerCase(),
@@ -200,11 +209,9 @@ export class MarketplaceService {
   }
 
   /**
-   * Removes the item's listing only if it was created by `seller`.
-   *
-   * @returns True if a listing by that seller was found and removed.
+   * Checks that the item has a listing and that `seller` created it.
    */
-  private async removeListingFromSeller(hashId: string, seller: string): Promise<boolean> {
+  private async isListedBySeller(hashId: string, seller: string): Promise<boolean> {
     const listing = await this.storageSvc.getListing(hashId, 'mingomart-market');
     if (!listing) return false;
 
@@ -216,6 +223,14 @@ export class MarketplaceService {
       return false;
     }
 
-    return this.storageSvc.removeListing(hashId, 'mingomart-market');
+    return true;
+  }
+
+  /**
+   * Saves the event first. Without the listing, a retry would ignore the sale or delisting.
+   */
+  private async saveEventAndRemoveListing(event: Event): Promise<void> {
+    await this.storageSvc.addEvents([event]);
+    await this.storageSvc.removeListing(event.hashId, 'mingomart-market');
   }
 }

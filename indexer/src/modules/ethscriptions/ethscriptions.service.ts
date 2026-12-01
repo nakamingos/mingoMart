@@ -14,6 +14,8 @@ import { esip1, esip2, bridgeL1 } from '@/abi';
 
 import { AttributeItem, Ethscription, Event } from '@/modules/storage/models/db';
 
+import { getInputEventId, getLogEventId } from '@/utils/event-id';
+
 import { Log, Transaction, TransactionReceipt, decodeEventLog, hexToString, zeroAddress } from 'viem';
 
 import { createHash } from 'crypto';
@@ -66,7 +68,11 @@ export class EthscriptionsService {
 
       // Check if its a duplicate (already been inscribed)
       const isDuplicate = await this.storageSvc.checkEthscriptionExistsBySha(sha);
-      if (isDuplicate) return;
+      if (isDuplicate) {
+        // If this transaction created it, its event might not have been saved yet
+        const isCreator = await this.storageSvc.checkEthscriptionExistsByHashId(transaction.hash);
+        return isCreator ? [this.getCreatedEvent(transaction, createdAt)] : [];
+      }
 
       Logger.debug('Processing new ethscription', transaction.hash);
       const event = await this.processEthscriptionCreationEvent(transaction as Transaction, createdAt, attributesData);
@@ -141,14 +147,18 @@ export class EthscriptionsService {
     createdAt: Date,
     attributesData: AttributeItem,
   ): Promise<Event> {
-    const { from, to, hash: hashId } = txn;
-
     // Add the ethscription
     await this.storageSvc.addEthscription(txn, createdAt, attributesData);
-    Logger.log('Added ethscription', `${hashId.toLowerCase()}`);
+    Logger.log('Added ethscription', `${txn.hash.toLowerCase()}`);
+
+    return this.getCreatedEvent(txn, createdAt);
+  }
+
+  private getCreatedEvent(txn: Transaction, createdAt: Date): Event {
+    const { from, to, hash: hashId } = txn;
 
     return {
-      txId: txn.hash.toLowerCase() + txn.transactionIndex,
+      txId: getInputEventId(txn, hashId),
       type: 'created',
       venue: 'native-ethscriptions',
       hashId: hashId.toLowerCase(),
@@ -169,14 +179,12 @@ export class EthscriptionsService {
    * @param hashId - The hash ID of the event.
    * @param txn - The transaction object.
    * @param createdAt - The creation date of the event.
-   * @param index - The optional index of the event.
    * @returns A Promise that resolves to the processed event or null if the event is not valid.
    */
   async processTransferEvent(
     hashId: string,
     txn: Transaction,
-    createdAt: Date,
-    index?: number
+    createdAt: Date
   ): Promise<Event | null> {
     const ethscript: Ethscription = await this.storageSvc.checkEthscriptionExistsByHashId(hashId);
     // console.log({ethscript})
@@ -190,20 +198,16 @@ export class EthscriptionsService {
 
     if (!isMatchedHashId || !transferrerIsOwner) return null;
 
+    // Processing an old block again: it may look valid if the sender owns the item again now
+    if (await this.storageSvc.hasLaterEvent(ethscript.hashId, txn, ['native-ethscriptions'])) return null;
+
     Logger.debug(
       `Processing transfer (L1)`,
       txn.hash
     );
 
-    // Update the ethscription owner
-    await this.storageSvc.updateEthscriptionOwner(hashId, ethscript.owner, txn.to);
-    Logger.log(
-      `Updated ethscription owner to ${txn.to} (Transfer event)`,
-      ethscript.hashId
-    );
-
-    return {
-      txId: txn.hash + (index || txn.transactionIndex),
+    const event: Event = {
+      txId: getInputEventId(txn, ethscript.hashId),
       type: 'transfer',
       venue: 'native-ethscriptions',
       hashId: ethscript.hashId.toLowerCase(),
@@ -216,6 +220,16 @@ export class EthscriptionsService {
       blockTimestamp: createdAt,
       value: txn.value.toString(),
     };
+
+    // Save the event first. Once the owner changes, a retry would see this transfer as invalid.
+    await this.storageSvc.addEvents([event]);
+    await this.storageSvc.updateEthscriptionOwner(hashId, ethscript.owner, event.to);
+    Logger.log(
+      `Updated ethscription owner to ${event.to} (Transfer event)`,
+      ethscript.hashId
+    );
+
+    return event;
   }
 
   /**
@@ -253,15 +267,11 @@ export class EthscriptionsService {
 
     if (!isMatchedHashId || !transferrerIsOwner || !samePrevOwner) return null;
 
-    // Update the ethscription owner
-    await this.storageSvc.updateEthscriptionOwner(ethscript.hashId, ethscript.owner, to);
-    Logger.log(
-      `Updated ethscript owner to ${to} (Contract event)`,
-      ethscript.hashId
-    );
+    // Processing an old block again: it may look valid if the sender owns the item again now
+    if (await this.storageSvc.hasLaterEvent(ethscript.hashId, txn, ['native-ethscriptions'])) return null;
 
-    return {
-      txId: txn.hash + (log?.logIndex || txn.transactionIndex || new Date().getTime()),
+    const event: Event = {
+      txId: getLogEventId(txn, log.logIndex, ethscript.hashId),
       type: 'transfer',
       venue: 'native-ethscriptions',
       hashId: ethscript.hashId.toLowerCase(),
@@ -274,6 +284,16 @@ export class EthscriptionsService {
       blockTimestamp: createdAt,
       value: value?.toString(),
     };
+
+    // Save the event first. Once the owner changes, a retry would see this transfer as invalid.
+    await this.storageSvc.addEvents([event]);
+    await this.storageSvc.updateEthscriptionOwner(ethscript.hashId, ethscript.owner, to);
+    Logger.log(
+      `Updated ethscription owner to ${to} (Contract event)`,
+      ethscript.hashId
+    );
+
+    return event;
   }
 
   /**
@@ -391,13 +411,9 @@ export class EthscriptionsService {
     );
 
     for (let i = 0; i < validHashes.length; i++) {
-      try {
-        const hashId = validHashes[i].toLowerCase();
-        const event = await this.processTransferEvent(hashId, txn, createdAt, i);
-        if (event) events.push(event);
-      } catch (error) {
-        console.log(error);
-      }
+      const hashId = validHashes[i].toLowerCase();
+      const event = await this.processTransferEvent(hashId, txn, createdAt);
+      if (event) events.push(event);
     }
     return events;
   }

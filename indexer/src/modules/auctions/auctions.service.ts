@@ -10,6 +10,8 @@ import { AppConfigService } from '@/config/config.service';
 
 import { Event } from '@/modules/storage/models/db';
 
+import { getLogEventId } from '@/utils/event-id';
+
 @Injectable()
 export class AuctionsService {
 
@@ -109,7 +111,7 @@ export class AuctionsService {
       await this.storageSvc.createAuction({ hashId, owner, auctionId, startTime, endTime }, createdAt);
 
       return {
-        txId: txn.hash + log.logIndex,
+        txId: getLogEventId(txn, log.logIndex, hashId),
         type: eventName,
         venue: 'mingomart-auction',
         hashId: hashId.toLowerCase(),
@@ -135,7 +137,7 @@ export class AuctionsService {
       await this.storageSvc.settleAuction({ hashId, auctionId, winner, amount });
 
       return {
-        txId: txn.hash + log.logIndex,
+        txId: getLogEventId(txn, log.logIndex, hashId),
         type: eventName,
         venue: 'mingomart-auction',
         hashId: hashId.toLowerCase(),
@@ -163,7 +165,7 @@ export class AuctionsService {
       const auction = await this.storageSvc.getAuctionById(Number(auctionId));
 
       return {
-        txId: txn.hash + log.logIndex,
+        txId: getLogEventId(txn, log.logIndex, hashId),
         type: eventName,
         venue: 'mingomart-auction',
         hashId: hashId.toLowerCase(),

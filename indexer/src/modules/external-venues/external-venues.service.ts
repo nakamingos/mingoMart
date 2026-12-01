@@ -6,6 +6,8 @@ import { ExtractAbiEvent } from 'abitype';
 import { AppConfigService } from '@/config/config.service';
 import { StorageService } from '@/modules/storage/storage.service';
 import { Event, WrappedEthscription } from '@/modules/storage/models/db';
+import { getLogEventId } from '@/utils/event-id';
+import { getWrapperSales, WrapperOrder } from '@/modules/external-venues/wrapper-sales';
 
 import {
   EMBLEM_VAULT_METADATA_BASE_URL,
@@ -109,11 +111,10 @@ export class ExternalVenuesService {
       ...await this.processEtchMarketEvents(transaction, receipt, createdAt),
       ...await this.processOrdexMarketEvents(transaction, receipt, createdAt),
       ...emblemVaultEvents.events,
-      ...await this.processOpenSeaWrapperSaleEvents(transaction, receipt, createdAt, emblemVaultEvents.transfers),
-      ...await this.processBlurWrapperSaleEvents(transaction, receipt, createdAt, emblemVaultEvents.transfers),
+      ...this.getWrapperSaleEvents(transaction, receipt, createdAt, emblemVaultEvents.transfers),
     ];
 
-    return events.sort((a, b) => Number(a.txId.replace(transaction.hash, '')) - Number(b.txId.replace(transaction.hash, '')));
+    return events.sort((a, b) => a.txId.localeCompare(b.txId));
   }
 
   async resolveEmblemVaultToken(wrapperTokenId: string | bigint): Promise<EmblemVaultMapping | null> {
@@ -245,7 +246,12 @@ export class ExternalVenuesService {
         continue;
       }
 
-      if (isWrap) {
+      // Processing an old block again: the wrapper's current state is newer than this event
+      const isOutdated = await this.storageSvc.hasLaterEvent(wrapped.hashId, transaction, ['emblem-vault']);
+
+      if (isOutdated) {
+        // Its event is still returned below, in case it isn't saved yet
+      } else if (isWrap) {
         wrapped = await this.storageSvc.upsertWrappedEthscription({
           ...wrapped,
           wrappedOwner: to,
@@ -267,7 +273,7 @@ export class ExternalVenuesService {
             unwrappedTxHash: transaction.hash,
           },
         );
-      } else if (!isWrap) {
+      } else {
         await this.storageSvc.upsertWrappedEthscription({
           ...wrapped,
           wrappedOwner: to,
@@ -289,7 +295,7 @@ export class ExternalVenuesService {
       });
 
       events.push({
-        txId: transaction.hash + log.logIndex,
+        txId: getLogEventId(transaction, log.logIndex, wrapped.hashId),
         type: isWrap ? 'wrapped' : isUnwrap ? 'unwrapped' : 'transfer',
         venue: 'emblem-vault',
         hashId: wrapped.hashId.toLowerCase(),
@@ -307,18 +313,43 @@ export class ExternalVenuesService {
     return { events, transfers };
   }
 
-  private async processOpenSeaWrapperSaleEvents(
+  private getWrapperSaleEvents(
     transaction: Transaction,
     receipt: TransactionReceipt,
     createdAt: Date,
     wrapperTransfers: EmblemVaultTransfer[],
-  ): Promise<Event[]> {
-    if (!wrapperTransfers.length) return [];
+  ): Event[] {
+    const tokenIds = [...new Set(wrapperTransfers.map((transfer) => transfer.wrapperTokenId))];
 
-    const events: Event[] = [];
+    return tokenIds.flatMap((tokenId) => {
+      const transfers = wrapperTransfers.filter((transfer) => transfer.wrapperTokenId === tokenId);
+      const { hashId } = transfers[0];
+      const orders = [
+        ...this.getOpenSeaWrapperOrders(receipt, tokenId),
+        ...this.getBlurWrapperOrders(receipt, tokenId),
+      ];
+
+      return getWrapperSales(transfers, orders, transaction.to).map((sale): Event => ({
+        txId: getLogEventId(transaction, sale.logIndex, hashId),
+        type: 'HashBought',
+        venue: sale.venue,
+        hashId,
+        from: sale.from,
+        to: sale.to,
+        blockHash: transaction.blockHash,
+        txIndex: transaction.transactionIndex,
+        txHash: transaction.hash,
+        blockNumber: Number(transaction.blockNumber),
+        blockTimestamp: createdAt,
+        value: sale.price.toString(),
+      }));
+    });
+  }
+
+  private getOpenSeaWrapperOrders(receipt: TransactionReceipt, wrapperTokenId: string): WrapperOrder[] {
     const seaportLogs = (receipt.logs as Log[]).filter((log) => OPENSEA_SEAPORT_ADDRESSES_L1.has(log.address.toLowerCase()));
 
-    for (const log of seaportLogs) {
+    return seaportLogs.flatMap((log): WrapperOrder[] => {
       let decoded: DecodeEventLogReturnType<typeof seaportL1, 'OrderFulfilled'>;
       try {
         decoded = decodeEventLog({
@@ -327,54 +358,38 @@ export class ExternalVenuesService {
           topics: (log as any).topics,
         }) as DecodeEventLogReturnType<typeof seaportL1, 'OrderFulfilled'>;
       } catch (error) {
-        Logger.warn('Could not decode OpenSea Seaport order log', transaction.hash);
-        continue;
+        Logger.warn('Could not decode OpenSea Seaport order log', receipt.transactionHash);
+        return [];
       }
 
-      if (decoded.eventName !== 'OrderFulfilled') continue;
+      if (decoded.eventName !== 'OrderFulfilled') return [];
 
-      for (const wrapperTransfer of wrapperTransfers) {
-        const soldWrapperToken = this.seaportOrderIncludesWrapperToken(decoded.args, wrapperTransfer.wrapperTokenId);
-        if (!soldWrapperToken) continue;
+      const { offerer, offer, consideration } = decoded.args;
+      const isListing = this.includesWrapperToken(offer, wrapperTokenId);
+      if (!isListing && !this.includesWrapperToken(consideration, wrapperTokenId)) return [];
 
-        const price = this.getSeaportOrderPaymentAmount(decoded.args);
-        if (price <= BigInt(0)) {
-          Logger.warn('OpenSea wrapper sale missing payment amount', transaction.hash);
-          continue;
-        }
-
-        events.push({
-          txId: transaction.hash + log.logIndex,
-          type: 'HashBought',
-          venue: 'opensea',
-          hashId: wrapperTransfer.hashId,
-          from: wrapperTransfer.from,
-          to: wrapperTransfer.to,
-          blockHash: transaction.blockHash,
-          txIndex: transaction.transactionIndex,
-          txHash: transaction.hash,
-          blockNumber: Number(transaction.blockNumber),
-          blockTimestamp: createdAt,
-          value: price.toString(),
-        });
+      // A listing's price is everything the buyer pays. An offer's price is what the buyer offered,
+      // which already includes the fees listed in its consideration.
+      const price = this.getPaymentAmount(isListing ? consideration : offer);
+      if (price <= BigInt(0)) {
+        Logger.warn('OpenSea wrapper sale missing payment amount', receipt.transactionHash);
+        return [];
       }
-    }
 
-    return events;
+      return [{
+        venue: 'opensea',
+        side: isListing ? 'seller' : 'buyer',
+        maker: offerer.toLowerCase(),
+        price,
+        logIndex: Number(log.logIndex),
+      }];
+    });
   }
 
-  private async processBlurWrapperSaleEvents(
-    transaction: Transaction,
-    receipt: TransactionReceipt,
-    createdAt: Date,
-    wrapperTransfers: EmblemVaultTransfer[],
-  ): Promise<Event[]> {
-    if (!wrapperTransfers.length) return [];
-
-    const events: Event[] = [];
+  private getBlurWrapperOrders(receipt: TransactionReceipt, wrapperTokenId: string): WrapperOrder[] {
     const blurLogs = (receipt.logs as Log[]).filter((log) => log.address.toLowerCase() === BLUR_EXCHANGE_ADDRESS_L1);
 
-    for (const log of blurLogs) {
+    return blurLogs.flatMap((log): WrapperOrder[] => {
       let decoded: DecodeEventLogReturnType<typeof blurExchangeL1, 'OrdersMatched'>;
       try {
         decoded = decodeEventLog({
@@ -383,37 +398,26 @@ export class ExternalVenuesService {
           topics: (log as any).topics,
         }) as DecodeEventLogReturnType<typeof blurExchangeL1, 'OrdersMatched'>;
       } catch (error) {
-        Logger.warn('Could not decode Blur exchange order log', transaction.hash);
-        continue;
+        Logger.warn('Could not decode Blur exchange order log', receipt.transactionHash);
+        return [];
       }
 
-      if (decoded.eventName !== 'OrdersMatched') continue;
+      if (decoded.eventName !== 'OrdersMatched') return [];
 
-      for (const wrapperTransfer of wrapperTransfers) {
-        const order = this.findBlurWrapperOrder(decoded.args, wrapperTransfer.wrapperTokenId);
-        if (!order) continue;
+      const order = this.findBlurWrapperOrder(decoded.args, wrapperTokenId);
+      if (!order) return [];
 
-        const paymentToken = order.paymentToken.toLowerCase();
-        if (paymentToken !== ETH_ADDRESS && paymentToken !== WETH_ADDRESS_L1) continue;
+      const paymentToken = order.paymentToken.toLowerCase();
+      if (paymentToken !== ETH_ADDRESS && paymentToken !== WETH_ADDRESS_L1) return [];
 
-        events.push({
-          txId: transaction.hash + log.logIndex,
-          type: 'HashBought',
-          venue: 'blur',
-          hashId: wrapperTransfer.hashId,
-          from: wrapperTransfer.from,
-          to: wrapperTransfer.to,
-          blockHash: transaction.blockHash,
-          txIndex: transaction.transactionIndex,
-          txHash: transaction.hash,
-          blockNumber: Number(transaction.blockNumber),
-          blockTimestamp: createdAt,
-          value: order.price.toString(),
-        });
-      }
-    }
-
-    return events;
+      return [{
+        venue: 'blur',
+        side: 'seller',
+        maker: decoded.args.sell.trader.toLowerCase(),
+        price: BigInt(order.price.toString()),
+        logIndex: Number(log.logIndex),
+      }];
+    });
   }
 
   private findBlurWrapperOrder(
@@ -430,28 +434,18 @@ export class ExternalVenuesService {
     )) || null;
   }
 
-  private seaportOrderIncludesWrapperToken(
-    args: { offer: readonly SeaportItem[]; consideration: readonly SeaportItem[] },
-    wrapperTokenId: string,
-  ): boolean {
+  private includesWrapperToken(items: readonly SeaportItem[], wrapperTokenId: string): boolean {
     const tokenId = BigInt(wrapperTokenId);
-    const items = [...args.offer, ...args.consideration];
 
-    return items.some((item) => {
-      const itemType = Number(item.itemType);
-      return (
-        itemType === 2 &&
-        item.token.toLowerCase() === EMBLEM_VAULT_WRAPPER_ADDRESS_L1 &&
-        BigInt(item.identifier.toString()) === tokenId
-      );
-    });
+    return items.some((item) => (
+      Number(item.itemType) === 2 &&
+      item.token.toLowerCase() === EMBLEM_VAULT_WRAPPER_ADDRESS_L1 &&
+      BigInt(item.identifier.toString()) === tokenId
+    ));
   }
 
-  private getSeaportOrderPaymentAmount(
-    args: { offer: readonly SeaportItem[]; consideration: readonly SeaportItem[] },
-  ): bigint {
-    const items = [...args.offer, ...args.consideration];
-
+  /** The total ETH and WETH in one side of a Seaport order. */
+  private getPaymentAmount(items: readonly SeaportItem[]): bigint {
     return items.reduce((sum, item) => {
       const itemType = Number(item.itemType);
       const token = item.token.toLowerCase();
@@ -494,8 +488,11 @@ export class ExternalVenuesService {
       const ethscription = await this.storageSvc.checkEthscriptionExistsByHashId(hashId);
       if (!ethscription) continue;
 
+      // Processing an old block again: the item's current listing is newer than this event
+      if (await this.storageSvc.hasLaterEvent(hashId, transaction, ['native-ethscriptions', 'etherphunks-market'])) continue;
+
       const base = {
-        txId: transaction.hash + log.logIndex,
+        txId: getLogEventId(transaction, log.logIndex, hashId),
         venue: 'etherphunks-market' as const,
         hashId,
         blockHash: transaction.blockHash,
@@ -508,30 +505,40 @@ export class ExternalVenuesService {
       if (decoded.eventName === 'PhunkBought') {
         const { fromAddress, toAddress, value } = decoded.args;
         // Only valid listings are stored, so a sale without one isn't a real sale.
-        const removedListing = await this.storageSvc.removeListing(hashId, 'etherphunks-market');
-        if (!removedListing) continue;
+        if (!await this.storageSvc.getListing(hashId, 'etherphunks-market')) continue;
 
-        events.push({
+        const event: Event = {
           ...base,
           type: 'HashBought',
           from: fromAddress.toLowerCase(),
           to: toAddress.toLowerCase(),
           value: value.toString(),
-        });
+        };
+
+        // Save the event first. Without the listing, a retry would ignore the sale.
+        await this.storageSvc.addEvents([event]);
+        await this.storageSvc.removeListing(hashId, 'etherphunks-market');
+        events.push(event);
       }
 
       if (decoded.eventName === 'PhunkNoLongerForSale') {
-        const removedListing = await this.storageSvc.removeListing(hashId, 'etherphunks-market');
-        if (!removedListing) continue;
-        if (txFrom !== ethscription.prevOwner?.toLowerCase()) continue;
+        if (!await this.storageSvc.getListing(hashId, 'etherphunks-market')) continue;
 
-        events.push({
-          ...base,
-          type: 'HashNoLongerForSale',
-          from: txFrom,
-          to: zeroAddress,
-          value: '0',
-        });
+        if (txFrom === ethscription.prevOwner?.toLowerCase()) {
+          const event: Event = {
+            ...base,
+            type: 'HashNoLongerForSale',
+            from: txFrom,
+            to: zeroAddress,
+            value: '0',
+          };
+
+          // Save the event first. Without the listing, a retry would ignore the delisting.
+          await this.storageSvc.addEvents([event]);
+          events.push(event);
+        }
+
+        await this.storageSvc.removeListing(hashId, 'etherphunks-market');
       }
 
       if (decoded.eventName === 'PhunkOffered') {
@@ -590,7 +597,7 @@ export class ExternalVenuesService {
       if (!ethscription) continue;
 
       events.push({
-        txId: transaction.hash + log.logIndex,
+        txId: getLogEventId(transaction, log.logIndex, hashId),
         type: 'HashBought',
         venue: 'ethscriptions-market',
         hashId,
@@ -640,7 +647,7 @@ export class ExternalVenuesService {
       if (!ethscription) continue;
 
       events.push({
-        txId: transaction.hash + log.logIndex,
+        txId: getLogEventId(transaction, log.logIndex, hashId),
         type: 'HashBought',
         venue: 'etch-market',
         hashId,
@@ -691,7 +698,7 @@ export class ExternalVenuesService {
       if (!ethscription) continue;
 
       events.push({
-        txId: transaction.hash + log.logIndex,
+        txId: getLogEventId(transaction, log.logIndex, hashId),
         type: 'HashBought',
         venue: 'ordex-market',
         hashId,

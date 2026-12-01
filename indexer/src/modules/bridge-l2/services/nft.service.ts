@@ -9,6 +9,8 @@ import { Web3Service } from '@/modules/shared/services/web3.service';
 import { EvmService } from '@/modules/evm/evm.service';
 import { AppConfigService } from '@/config/config.service';
 
+import { getLogEventId } from '@/utils/event-id';
+
 import { Observable, catchError, of, tap } from 'rxjs';
 
 @Injectable()
@@ -73,7 +75,7 @@ export class NftService implements OnModuleInit {
     );
 
     this.storageSvc.addEvents([{
-      txId: txn.hash + log.logIndex,
+      txId: getLogEventId(txn, log.logIndex, hashId),
       type: eventName,
       hashId: hashId.toLowerCase(),
       from: txn.from?.toLowerCase(),
@@ -101,7 +103,7 @@ export class NftService implements OnModuleInit {
     if (!removedListing) return;
 
     this.storageSvc.addEvents([{
-      txId: txn.hash + log.logIndex,
+      txId: getLogEventId(txn, log.logIndex, hashId),
       type: eventName,
       hashId: hashId.toLowerCase(),
       from: txn.from?.toLowerCase(),

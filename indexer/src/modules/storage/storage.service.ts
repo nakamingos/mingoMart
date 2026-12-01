@@ -10,6 +10,7 @@ import { Ethscription } from '@/modules/storage/models/db';
 
 import { TIC } from '@/modules/comments/models/tic';
 import { AppConfigService } from '@/config/config.service';
+import { getEventKey, isLegacyEventId } from '@/utils/event-id';
 import { isPng, optimizePng, PNG_OPTIMIZE_MAX } from '@/utils/png-optimize';
 
 @Injectable()
@@ -656,19 +657,25 @@ export class StorageService {
   }
 
   /**
-   * Adds multiple events to the database
+   * Adds multiple events to the database. Events that are already saved are skipped, so it's safe
+   * to add the same event more than once.
    * @param events - Array of events to add
    */
   async addEvents(events: db.Event[]): Promise<void> {
 
-    events = events.map((event, i) => {
-      event.txId = `${event.txHash.toLowerCase()}-${event.txIndex}-${i}`;
-      event.from = event.from.toLowerCase();
-      event.to = event.to.toLowerCase();
-      event.txHash = event.txHash.toLowerCase();
-      event.hashId = event.hashId.toLowerCase();
-      return event;
-    });
+    events = events.map((event) => ({
+      ...event,
+      txId: event.txId.toLowerCase(),
+      from: event.from.toLowerCase(),
+      to: event.to.toLowerCase(),
+      txHash: event.txHash.toLowerCase(),
+      hashId: event.hashId.toLowerCase(),
+    }));
+
+    // The database skips IDs it already has, but events saved with old IDs need comparing
+    const legacyKeys = await this.getLegacyEventKeys(events);
+    events = events.filter((event) => !legacyKeys.has(getEventKey(event)));
+    if (!events.length) return;
 
     const response: db.EventResponse = await this.supabase
       .from('events' + this.suffix)
@@ -682,6 +689,61 @@ export class StorageService {
       `${events.length} events added (L1)`,
       `Block ${events[0].blockNumber.toString()}`
     );
+  }
+
+  /**
+   * Gets the keys of events in the same transactions that were saved with old IDs
+   * @param events - The events being added
+   */
+  private async getLegacyEventKeys(events: db.Event[]): Promise<Set<string>> {
+    const txHashes = [...new Set(events.map((event) => event.txHash))];
+    const hashIds = [...new Set(events.map((event) => event.hashId))];
+    const keys = new Set<string>();
+
+    // In groups, to keep the request URL short
+    const groupSize = 40;
+    for (let t = 0; t < txHashes.length; t += groupSize) {
+      for (let h = 0; h < hashIds.length; h += groupSize) {
+        const { data, error } = await this.supabase
+          .from('events' + this.suffix)
+          .select('txId, txHash, hashId, type, venue, from, to')
+          .in('hashId', hashIds.slice(h, h + groupSize))
+          .in('txHash', txHashes.slice(t, t + groupSize));
+
+        if (error) throw error;
+        for (const event of (data || []) as db.Event[]) {
+          if (isLegacyEventId(event.txId)) keys.add(getEventKey(event));
+        }
+      }
+    }
+
+    return keys;
+  }
+
+  /**
+   * Checks if an event from a later transaction is already saved for an item. If so, an old block
+   * is being processed again, and it mustn't change the item's current owner, listing or wrapper.
+   * @param hashId - The item's hash ID
+   * @param txn - The transaction being processed
+   * @param venues - The venues whose events to check
+   */
+  async hasLaterEvent(
+    hashId: string,
+    txn: { blockNumber: bigint | number | null; transactionIndex: number | null },
+    venues: db.EventVenue[]
+  ): Promise<boolean> {
+    const blockNumber = Number(txn.blockNumber);
+
+    const { data, error } = await this.supabase
+      .from('events' + this.suffix)
+      .select('txId')
+      .eq('hashId', hashId.toLowerCase())
+      .in('venue', venues)
+      .or(`blockNumber.gt.${blockNumber},and(blockNumber.eq.${blockNumber},txIndex.gt.${txn.transactionIndex})`)
+      .limit(1);
+
+    if (error) throw error;
+    return !!data?.length;
   }
 
   /**

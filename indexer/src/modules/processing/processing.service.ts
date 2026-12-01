@@ -72,11 +72,14 @@ export class ProcessingService {
       `${timeAgo.trim()}`
     );
 
-    // Process the transactions & get the events
-    const events = await this.processTransactions(transactions, createdAt);
+    // Process the transactions & save their events
+    try {
+      await this.processTransactions(transactions, createdAt);
+    } catch (error) {
+      console.log(error);
+      await this.retryBlock(blockNumber);
+    }
 
-    // Add the events to the database
-    if (events.length) await this.storageSvc.addEvents(events);
     // Update the block in db
     if (updateBlockDb) {
       this.storageSvc.updateLastBlock(blockNumber, createdAt);
@@ -104,8 +107,7 @@ export class ProcessingService {
       const { timestamp, transactions } = await this.web3SvcL1.getBlock({ blockNumber, includeTransactions: true });
       const createdAt = new Date(Number(timestamp) * 1000);
 
-      const events = await this.processTransactions(transactions, createdAt);
-      if (events.length) await this.storageSvc.addEvents(events);
+      await this.processTransactions(transactions, createdAt);
     } catch (error) {
       console.log(error);
       // Pause for 5 seconds
@@ -116,38 +118,29 @@ export class ProcessingService {
   }
 
   /**
-   * Processes an array of transactions and their receipts.
-   * Sorts the transactions by transaction index and processes each transaction.
-   * If an error occurs during processing, it logs the error, sends a message, and retries the block.
+   * Processes an array of transactions and their receipts, in order, saving each transaction's
+   * events before moving on to the next. Stops at the first error, so the caller can retry the
+   * block. Anything already saved is skipped when it's processed again.
    * @param txns - An array of transactions and their receipts.
    * @param createdAt - The date when the transactions were created.
-   * @returns An array of events generated from the processed transactions.
    */
   async processTransactions(
     txns: { transaction: FormattedTransaction; receipt: TransactionReceipt; }[],
     createdAt: Date
-  ): Promise<Event[]> {
+  ): Promise<void> {
 
     txns = txns.filter((txn) => txn.transaction.input !== '0x');
 
     // Sort by transaction index
     txns = txns.sort((a, b) => a.receipt.transactionIndex - b.receipt.transactionIndex);
 
-    let events: Event[] = [];
-
     for (let i = 0; i < txns.length; i++) {
       const transaction = txns[i].transaction as Transaction;
       const receipt = txns[i].receipt as TransactionReceipt;
 
-      try {
-        const transactionEvents = await this.processTransaction(transaction, receipt, createdAt);
-        if (transactionEvents?.length) events.push(...transactionEvents);
-      } catch (error) {
-        console.log(error);
-        await this.retryBlock(Number(transaction.blockNumber));
-      }
+      const events = await this.processTransaction(transaction, receipt, createdAt);
+      if (events.length) await this.storageSvc.addEvents(events);
     }
-    return events;
   }
 
   /**
@@ -244,10 +237,13 @@ export class ProcessingService {
     const block = await this.web3SvcL1.getBlock({ blockNumber: Number(txn.blockNumber) });
     const createdAt = new Date(Number(block.timestamp) * 1000);
 
-    // Process the transactions & get the events
-    const events = await this.processTransactions([{ transaction: txn, receipt }], createdAt);
-    // Add the events to the database
-    if (events.length) await this.storageSvc.addEvents(events);
+    // Process the transaction & save its events
+    try {
+      await this.processTransactions([{ transaction: txn, receipt }], createdAt);
+    } catch (error) {
+      console.log(error);
+      await this.retryBlock(Number(txn.blockNumber));
+    }
   }
 
   /**

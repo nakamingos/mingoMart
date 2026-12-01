@@ -39,6 +39,20 @@ class FakeStorage {
     return this.map(venue).get(this.key(hashId, venue)) ?? null;
   }
 
+  /** Whether a later event is already saved, as when an old block is processed again. */
+  hasLater = false;
+
+  async hasLaterEvent() {
+    return this.hasLater;
+  }
+
+  /** Saved events, and whether the item was still listed when each was saved. */
+  saved: { type: string; wasListed: boolean }[] = [];
+
+  async addEvents(events: { type: string; hashId: string }[]) {
+    for (const { type, hashId } of events) this.saved.push({ type, wasListed: this.listings.has(hashId) });
+  }
+
   async removeListing(hashId: string, venue: string) {
     return this.map(venue).delete(this.key(hashId, venue));
   }
@@ -168,6 +182,33 @@ describe('MarketplaceService listing removal', () => {
 
       expect(event).toMatchObject({ type: 'HashBought', from: SELLER, to: BUYER, value: String(BigInt(1e18)) });
       expect(storage.listings.has(HASH)).toBe(false);
+    });
+
+    it.each([
+      ['HashBought', { fromAddress: SELLER, toAddress: BUYER, value: BigInt(1e18) }],
+      ['HashNoLongerForSale', { seller: SELLER }],
+    ])('saves %s before removing the listing, so a retry can\'t lose it', async (type, args) => {
+      const { storage, emit } = await withGenuineListing();
+
+      await emit(type, args);
+
+      expect(storage.saved).toEqual([{ type, wasListed: true }]);
+      expect(storage.listings.has(HASH)).toBe(false);
+    });
+
+    it.each([
+      ['HashOffered', { seller: SELLER, minValue: BigInt(1), toAddress: '0x' + '0'.repeat(40) }],
+      ['HashBought', { fromAddress: SELLER, toAddress: BUYER, value: BigInt(1) }],
+      ['HashNoLongerForSale', { seller: SELLER }],
+    ])("doesn't change the current listing when an old %s is processed again", async (type, args) => {
+      const { storage, emit } = await withGenuineListing();
+      const listing = storage.listings.get(HASH);
+      storage.hasLater = true;
+
+      const event = await emit(type, args);
+
+      expect(event).toBeUndefined();
+      expect(storage.listings.get(HASH)).toBe(listing);
     });
 
     it('lists from a smart-contract wallet: the event seller is stored, not the transaction sender', async () => {
