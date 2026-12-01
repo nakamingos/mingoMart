@@ -45,7 +45,11 @@
         <div class="labels-wrapper">
 
           <div class="token-id">
-            #{{ event.tokenId }}
+            <span>#{{ event.tokenId }}</span>
+            <!-- Only for events on other markets. Mingo Mart has no logo, so its events are empty. -->
+            @if (event.venue && event.venue !== 'native-ethscriptions') {
+              <app-venue-logo [venue]="event.venue" />
+            }
           </div>
 
           <div class="label">
@@ -71,11 +75,11 @@
             }
 
             @if (
+              event.value &&
               event.value !== '0' &&
               event.type !== 'transfer' &&
               event.type !== 'created' &&
               event.type !== 'bridgeIn' &&
-              event.value &&
               event.type !== 'bridgeOut'
             ) {
               <span class="label-value">
@@ -84,9 +88,6 @@
             }
 
             <div class="date">
-              @if (getVenueLabel(event.venue); as venueLabel) {
-                {{ venueLabel }} ·
-              }
               {{ event.blockTimestamp | timeago : true }}
             </div>
           </div>

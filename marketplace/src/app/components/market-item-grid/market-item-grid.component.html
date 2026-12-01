@@ -115,19 +115,20 @@
           }
 
           <div class="labels-wrapper">
-            <div class="label">#{{ marketItem.tokenId }}</div>
-
-            <!-- Held in another market's escrow for this owner -->
-            @if (marketType === 'owned' && marketItem.escrowVenue) {
-              <p class="escrow-venue">{{ venueLabel(marketItem.escrowVenue) }}</p>
-            }
+            <div class="label">
+              <span>#{{ marketItem.tokenId }}</span>
+              <!-- Held in another market's escrow for this owner -->
+              @if (marketType === 'owned' && marketItem.escrowVenue) {
+                <app-venue-logo [venue]="marketItem.escrowVenue" />
+              }
+            </div>
 
             @if (
               marketType === 'listings' ||
               marketType === 'owned' ||
               marketType === 'all'
             ) {
-              @if (marketItem.listing; as listing) {
+              @if (marketItem.listing ?? marketItem.externalListing; as listing) {
                 <p i18n>
                   {{ (listing.minValue | weiToEth) | number : '1.0-5' }}Ξ<br />
                   ${{ ((listing.minValue | weiToEth) * ((usd$ | async) || 0)) | formatCash }}

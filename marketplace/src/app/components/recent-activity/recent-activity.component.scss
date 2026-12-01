@@ -106,10 +106,19 @@ section {
       padding: 1rem 0 0;
 
       .token-id {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        width: 100%;
+
         font-weight: 700;
         color: rgba(var(--highlight-text), 1);
 
-        padding-bottom: .5rem;
+        margin-bottom: .5rem;
+
+        app-venue-logo {
+          margin: -.5rem 0; // Don't make this row taller than other events'
+        }
       }
 
       .label {

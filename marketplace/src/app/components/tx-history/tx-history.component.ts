@@ -16,7 +16,7 @@ import { WeiToEthPipe } from '@/pipes/wei-to-eth.pipe';
 import { DataService } from '@/services/data.service';
 
 import { EventType, GlobalState } from '@/models/global-state';
-import { getEventVenueLabel } from '@/constants/event-venues';
+import { VenueLogoComponent } from '@/components/venue-logo/venue-logo.component';
 import { MarketItem } from '@/models/db';
 
 import { environment } from '@environments/environment';
@@ -32,6 +32,8 @@ type EventLabels = {
     RouterModule,
     TimeagoModule,
     LazyImageModule,
+
+    VenueLogoComponent,
 
     WalletAddressDirective,
 
@@ -80,8 +82,6 @@ export class TxHistoryComponent implements OnChanges {
     wrapped: 'Wrapped',
     unwrapped: 'Unwrapped',
   };
-
-  getVenueLabel = getEventVenueLabel;
 
   constructor(
     private store: Store<GlobalState>,

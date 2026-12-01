@@ -99,10 +99,25 @@
       padding: 1rem 0 2rem;
 
       .label {
+        // Keeps the number centered, unless a venue logo needs the room
+        display: grid;
+        grid-template-columns: 1fr auto 1fr;
+        align-items: center;
+        column-gap: .2rem;
         font-size: 1.4rem;
         color: rgba(var(--dark-text), 1);
         text-align: center;
         font-weight: 700;
+
+        span {
+          grid-column: 2;
+        }
+
+        app-venue-logo {
+          grid-column: 3;
+          justify-self: end;
+          margin: -.5rem 0; // Don't make this row taller than other items'
+        }
       }
 
       p {

@@ -13,7 +13,23 @@ export const eventVenueLabels: Record<EventVenue, string> = {
   blur: 'Blur',
 };
 
+const eventVenueLogos: Partial<Record<EventVenue, string>> = {
+  'native-ethscriptions': '/venues/ethscriptions.svg',
+  'etherphunks-market': '/venues/etherphunks.svg',
+  'ethscriptions-market': '/venues/ethscriptions.svg',
+  'etch-market': '/venues/etch.svg',
+  'ordex-market': '/venues/ordex.svg',
+  'emblem-vault': '/venues/emblem.svg',
+  opensea: '/venues/opensea.svg',
+  blur: '/venues/blur.svg',
+};
+
 export function getEventVenueLabel(venue?: EventVenue | null): string | null {
   if (!venue) return null;
   return eventVenueLabels[venue] || null;
+}
+
+export function getEventVenueLogo(venue?: EventVenue | null): string | null {
+  if (!venue) return null;
+  return eventVenueLogos[venue] || null;
 }

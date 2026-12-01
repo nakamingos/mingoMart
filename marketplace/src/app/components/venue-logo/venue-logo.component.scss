@@ -1,0 +1,17 @@
+:host {
+  display: block;
+  flex-shrink: 0;
+  width: 1.7rem;
+  height: 1.7rem;
+  background-size: 100% 100%;
+}
+
+// The logos are black on this green. In light mode, where the page is the same green, blending
+// them with it swaps the two colors.
+:host(.has-logo) {
+  background-color: rgba(var(--green), 1);
+}
+
+:host-context(body[data-theme="light"]) {
+  background-blend-mode: difference;
+}

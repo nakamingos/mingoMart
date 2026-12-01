@@ -15,7 +15,7 @@ import { DataService } from '@/services/data.service';
 import { WeiToEthPipe } from '@/pipes/wei-to-eth.pipe';
 
 import { EventType, GlobalState, TxFilterItem } from '@/models/global-state';
-import { getEventVenueLabel } from '@/constants/event-venues';
+import { VenueLogoComponent } from '@/components/venue-logo/venue-logo.component';
 
 import * as dataStateSelectors from '@/state/data/data-state.selectors';
 import * as appStateActions from '@/state/app/app-state.actions';
@@ -35,6 +35,8 @@ import { normalizeDefaultBackground } from '@/constants/background-color';
     NgSelectModule,
     ReactiveFormsModule,
     FormsModule,
+
+    VenueLogoComponent,
 
     WalletAddressDirective,
     WeiToEthPipe,
@@ -61,10 +63,10 @@ export class RecentActivityComponent {
     { label: 'Auction Created', value: 'AuctionCreated' },
     { label: 'Auction Bid', value: 'AuctionBid' },
     { label: 'Auction Settled', value: 'AuctionSettled' },
-    // { label: 'Bid Entered', value: 'HashBidEntered' },
-    // { label: 'Bid Withdrawn', value: 'HashBidWithdrawn' },
     { label: 'Wrapped', value: 'wrapped' },
     { label: 'Unwrapped', value: 'unwrapped' },
+    // { label: 'Bid Entered', value: 'HashBidEntered' },
+    // { label: 'Bid Withdrawn', value: 'HashBidWithdrawn' },
     // { label: 'Bridged', value: 'bridgeOut' },
     // { label: 'Bridged', value: 'bridgeIn' },
 
@@ -91,8 +93,6 @@ export class RecentActivityComponent {
     // HashBidWithdrawn: 'Bid withdrawn',
     // HashNoLongerForSale: 'Offer withdrawn',
   };
-
-  getVenueLabel = getEventVenueLabel;
 
   usd$ = this.store.select(dataStateSelectors.selectUsd);
   events$ = this.store.select(dataStateSelectors.selectEvents);

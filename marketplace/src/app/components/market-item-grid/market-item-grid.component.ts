@@ -14,7 +14,8 @@ import { MarketItem } from '@/models/db';
 
 import { DataService } from '@/services/data.service';
 import { normalizeDefaultBackground } from '@/constants/background-color';
-import { getEventVenueLabel } from '@/constants/event-venues';
+
+import { VenueLogoComponent } from '@/components/venue-logo/venue-logo.component';
 
 import { WeiToEthPipe } from '@/pipes/wei-to-eth.pipe';
 import { FormatCashPipe } from '@/pipes/format-cash.pipe';
@@ -38,6 +39,8 @@ import * as marketStateActions from '@/state/market/market-state.actions';
     LazyImageModule,
     NgxPaginationModule,
     WaIntersectionObserver,
+
+    VenueLogoComponent,
 
     WeiToEthPipe,
     FormatCashPipe,
@@ -63,7 +66,6 @@ export class MarketItemGridComponent implements OnChanges {
   @ViewChildren('marketItemCheck') marketItemCheck!: QueryList<ElementRef<HTMLInputElement>>;
 
   escrowAddress = environment.marketAddress;
-  venueLabel = getEventVenueLabel;
 
   @Input() marketType!: MarketType;
   @Input() activeSort!: SortOption;
@@ -74,14 +76,14 @@ export class MarketItemGridComponent implements OnChanges {
   @Input() marketItemData!: MarketItem[] | null;
   @Input() total: number = 0;
   @Input() limit: number = 0;
-  @Input() defaultBackground?: string | null;
-
 
   /**
    * How many items a compact grid's item size is based on. Set it to match another grid's size.
    * Defaults to this grid's own items.
    */
   @Input() fitCount?: number;
+
+  @Input() defaultBackground?: string | null;
 
   @Input() showLabels: boolean = true;
   @Input() traitFilters!: TraitFilter | null;
