@@ -18,7 +18,8 @@ COPY indexer/package.json indexer/yarn.lock ./
 RUN yarn install --immutable
 
 COPY indexer ./
-RUN yarn build:mainnet
+# The build needs about 1.4 GB. On a 1 GB droplet Node would stop near 480 MB, so let it use swap.
+RUN NODE_OPTIONS=--max-old-space-size=2048 yarn build:mainnet
 
 ENV NODE_ENV=production \
     NETWORK=mainnet
