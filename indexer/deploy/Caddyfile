@@ -2,5 +2,12 @@
 # record must point straight at this server (Cloudflare "DNS only", grey cloud).
 relay.mingomart.nakamingos.io {
 	encode gzip
+
+	# Resending sale notifications has no login, so it only works from inside the server:
+	# docker compose exec indexer wget -qO- --post-data= http://localhost:3003/notifications/resend/<hashId>
+	# Nest matches routes without regard to case, so this does too.
+	@internal path_regexp (?i)^/+notifications(/|$)
+	respond @internal 404
+
 	reverse_proxy indexer:3003
 }
