@@ -1200,16 +1200,21 @@ export class DataService {
   ////////////////////////////////////////////////////////
 
   /**
-   * Fetches current USD price of ETH
+   * Fetches the current USD price of ETH from CoinGecko, or Coinbase if that fails. Neither needs
+   * an API key. Returns 0 if both fail.
    */
   fetchUSDPrice(): Observable<number> {
-    return this.http.get('https://min-api.cryptocompare.com/data/price', {
-      params: {
-        fsym: 'ETH',
-        tsyms: 'USD'
-      }
+    const coinbase = this.http.get('https://api.coinbase.com/v2/prices/ETH-USD/spot').pipe(
+      map((res: any) => Number(res?.data?.amount) || 0),
+      catchError(() => of(0)),
+    );
+
+    return this.http.get('https://api.coingecko.com/api/v3/simple/price', {
+      params: { ids: 'ethereum', vs_currencies: 'usd' }
     }).pipe(
-      map((res: any) => res?.USD || 0)
+      map((res: any) => Number(res?.ethereum?.usd) || 0),
+      catchError(() => of(0)),
+      switchMap((price) => price ? of(price) : coinbase),
     );
   }
 
