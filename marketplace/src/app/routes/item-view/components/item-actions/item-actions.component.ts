@@ -796,6 +796,8 @@ export class ItemActionsComponent {
 
       const signature = await signTypedData(config, typedData);
 
+      // The relay still requires its private API key for this route, which a browser can't keep
+      // secret. Before turning the bridge back on, protect the route with the signature alone.
       const relayUrl = `${baseUrl}/bridge-phunk`;
       const relayResponse: any = await firstValueFrom(
         this.http.post(relayUrl, {
@@ -804,10 +806,6 @@ export class ItemActionsComponent {
           sha: item.sha,
           signature,
           chainId,
-        }, {
-          headers: {
-            'x-api-key': 'yY.nnrLrRQ_gL.kGWb*QRCYqs3YJNtjVGXfoNLpfwwenH@FL',
-          }
         })
       );
 
