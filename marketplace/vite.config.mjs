@@ -47,6 +47,13 @@ export default defineConfig(({ command, mode }) => {
    * - indexHtml: Path to the HTML entry file
    * - outDir: (Production only) Output directory for builds
    */
+  // BUILD_OUT_DIR gives builds a fixed folder (Cloudflare Pages needs one); otherwise each build
+  // gets its own dated folder.
+  const buildOutDir = resolve(
+    import.meta.dirname,
+    process.env.BUILD_OUT_DIR || `dist/mingo-mart-${mode}_${timestamp}`
+  );
+
   const envConfig = {
     "dev-sepolia": {
       envFile: `environment.${mode}.ts`,
@@ -68,20 +75,14 @@ export default defineConfig(({ command, mode }) => {
       indexHtml: resolve(import.meta.dirname, "src/index.sepolia.html"),
     },
     sepolia: {
-      outDir: resolve(
-        import.meta.dirname,
-        `dist/mingo-mart-${mode}_${timestamp}`
-      ),
+      outDir: buildOutDir,
       envFile: `environment.${mode}.ts`,
       optimization: true,
       sourcemap: false,
       indexHtml: resolve(import.meta.dirname, `src/index.${chainName}.html`),
     },
     mainnet: {
-      outDir: resolve(
-        import.meta.dirname,
-        `dist/mingo-mart-${mode}_${timestamp}`
-      ),
+      outDir: buildOutDir,
       envFile: `environment.${mode}.ts`,
       optimization: true,
       sourcemap: false,
