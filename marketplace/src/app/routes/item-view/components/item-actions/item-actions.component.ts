@@ -126,6 +126,8 @@ export class ItemActionsComponent {
 
   auctionMinBidIncrementPercentage = new FormControl<number | undefined>(undefined);
   auctionTimeBufferMinutes = new FormControl<number | undefined>(undefined);
+  /** Lowest first bid, in ETH. Empty for no reserve. */
+  auctionReservePrice = new FormControl<number | undefined>(undefined);
   listToAddress = new FormControl<string | null>('');
   // revShare = new FormControl<number | undefined>(undefined);
 
@@ -272,6 +274,7 @@ export class ItemActionsComponent {
     this.transferAddress.reset();
     this.auctionMinBidIncrementPercentage.reset();
     this.auctionTimeBufferMinutes.reset();
+    this.auctionReservePrice.reset();
 
     this.auctionDuration.reset();
   }
@@ -848,37 +851,87 @@ export class ItemActionsComponent {
   }
 
   /**
-   * Creates an auction for an item with specified duration and parameters
-   * Calculates total duration from days, hours, and minutes input
-   *
-   * @throws {Error} If hashId is invalid or auction parameters are invalid
+   * Deposits the item into the auction house and starts its auction, in one transaction.
+   * Checks the settings against the contract's limits first, so the wallet isn't asked to send a
+   * transaction that would fail.
    */
-  async sendToAuction() {
+  async sendToAuction(): Promise<void> {
     const item = this.item();
     const hashId = item.hashId;
     if (!hashId) throw new Error('Invalid hashId');
 
-    const daysToSeconds = (this.auctionDuration.get('days')?.value || 0) * 24 * 60 * 60;
-    const hoursToSeconds = (this.auctionDuration.get('hours')?.value || 0) * 60 * 60;
-    const minutesToSeconds = (this.auctionDuration.get('minutes')?.value || 0) * 60;
-
-    const duration = daysToSeconds + hoursToSeconds + minutesToSeconds;
+    const days = this.auctionDuration.get('days')?.value || 0;
+    const hours = this.auctionDuration.get('hours')?.value || 0;
+    const minutes = this.auctionDuration.get('minutes')?.value || 0;
+    const duration = ((days * 24 + hours) * 60 + minutes) * 60;
 
     const timeBufferSeconds = (this.auctionTimeBufferMinutes.value || 5) * 60;
-    const minBidIncrementPercentage = (this.auctionMinBidIncrementPercentage.value || 5);
+    const minBidIncrementPercentage = this.auctionMinBidIncrementPercentage.value || 5;
+    const reservePriceEth = this.auctionReservePrice.value || 0;
 
-    console.log('sendToAuction', {item: item.hashId, duration, minBidIncrementPercentage, timeBufferSeconds});
-
-    if (!duration || !minBidIncrementPercentage) throw new Error('Invalid auction parameters');
-
-    const hash = await this.web3Svc.sendToAuction(
+    let notification: Notification = {
+      id: this.utilSvc.createIdFromString('sendToAuction' + hashId),
+      timestamp: Date.now(),
+      slug: item.slug,
+      type: 'wallet',
+      function: 'sendToAuction',
       hashId,
-      duration,
-      minBidIncrementPercentage,
-      timeBufferSeconds,
-    );
+      tokenId: item.tokenId,
+    };
 
-    console.log('sendToAuction', {hash});
+    this.store.dispatch(upsertNotification({ notification }));
+
+    try {
+      if (!Number.isInteger(duration) || duration < 60 * 60 || duration > 30 * 24 * 60 * 60) {
+        throw new Error('An auction must last between 1 hour and 30 days');
+      }
+      if (!Number.isInteger(minBidIncrementPercentage) || minBidIncrementPercentage < 1 || minBidIncrementPercentage > 100) {
+        throw new Error('The bid increment must be a whole number from 1 to 100%');
+      }
+      if (!Number.isInteger(timeBufferSeconds) || timeBufferSeconds < 5 * 60 || timeBufferSeconds > 60 * 60) {
+        throw new Error('The time buffer must be a whole number from 5 to 60 minutes');
+      }
+      if (reservePriceEth < 0) throw new Error('The reserve price can\'t be negative');
+      const reservePrice = reservePriceEth ? this.web3Svc.ethToWei(reservePriceEth) : BigInt(0);
+
+      await this.checkConsenus(item);
+
+      const hash = await this.web3Svc.sendToAuction(
+        hashId,
+        duration,
+        minBidIncrementPercentage,
+        timeBufferSeconds,
+        reservePrice,
+      );
+      if (!hash) throw new Error('Could not send the transaction');
+
+      notification = {
+        ...notification,
+        type: 'pending',
+        hash,
+      };
+      this.store.dispatch(upsertNotification({ notification }));
+      this.closeAuction();
+
+      const receipt = await this.web3Svc.pollReceipt(hash);
+      notification = {
+        ...notification,
+        type: 'complete',
+        hash: receipt.transactionHash,
+      };
+
+      this.store.dispatch(addCooldown({ cooldown: { [hashId]: Number(receipt.blockNumber) }}));
+    } catch (err) {
+      console.log(err);
+
+      notification = {
+        ...notification,
+        type: 'error',
+        detail: err,
+      };
+    } finally {
+      this.store.dispatch(upsertNotification({ notification }));
+    }
   }
 
   /**

@@ -11,7 +11,7 @@ import { Web3Service } from '@/services/web3.service';
 import { AttributesService } from '@/services/attributes.service';
 
 import { EventType, GlobalConfig, GlobalState } from '@/models/global-state';
-import { Auction, Event, ExternalListing, Listing, MarketItem } from '@/models/db';
+import { Event, ExternalListing, Listing, MarketItem } from '@/models/db';
 import { getExternalEscrow } from '@/constants/escrow-venues';
 import { MarketState } from '@/models/market.state';
 import { CommentWithReplies } from '@/models/comment';
@@ -1079,74 +1079,6 @@ export class DataService {
   ////////////////////////////////////////////////////////
   // AUCTIONS ////////////////////////////////////////////
   ////////////////////////////////////////////////////////
-
-  fetchAuctions(slug: string): Observable<Auction[]> {
-    const query = supabase.rpc(
-      'fetch_auctions' + this.suffix,
-      { p_collection_slug: slug }
-    );
-
-    // Initial fetch
-    const fetch$ = from(query).pipe(
-      map((res: any) => res.data),
-    );
-
-    // Realtime changes - watch both auctions and ethscriptions tables
-    const changes$ = new Observable<void>(subscriber => {
-      const channel = this.openChannel(`auctions_changes__${slug}`)
-        .on(
-          'postgres_changes',
-          {
-            event: '*',
-            schema: 'public',
-            table: 'auctions' + this.suffix
-          },
-          (payload) => {
-            subscriber.next();
-          }
-        )
-        .on(
-          'postgres_changes',
-          {
-            event: '*',
-            schema: 'public',
-            table: 'ethscriptions' + this.suffix,
-            filter: `slug=eq.${slug}`
-          },
-          (payload) => {
-            subscriber.next();
-          }
-        )
-        .subscribe();
-
-      return () => {
-        channel.unsubscribe();
-      };
-    }).pipe(
-      debounceTime(3000),
-      share()
-    );
-
-    return merge(
-      fetch$,
-      changes$.pipe(
-        switchMap(() => fetch$)
-      )
-    );
-  }
-
-  async fetchAuctionByHashId(hashId: string): Promise<Auction | null> {
-    const query = supabase
-      .from('auctions' + this.suffix)
-      .select('*')
-      .eq('hashId', hashId)
-      .eq('settled', false)
-      .limit(1);
-
-    const { data, error } = await query;
-    if (error || !data?.length) return null;
-    return data[0];
-  }
 
   auctionChannels = new Map<number, Observable<any>>();
   watchAuctionBids(auctionId: number): Observable<any[]> {

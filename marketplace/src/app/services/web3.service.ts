@@ -248,15 +248,25 @@ export class Web3Service {
   }
 
   /**
+   * ETH waiting for an address to withdraw: sale proceeds or payments the market couldn't send,
+   * and auction refunds or proceeds the auction house couldn't send.
+   */
+  async getPendingWithdrawals(address: string): Promise<{ market: bigint; auctionHouse: bigint }> {
+    const [market, auctionHouse] = await Promise.all([
+      this.readMarketContract('pendingWithdrawals', [address]),
+      this.hasAuctionHouse ? this.readAuctionContract('pendingWithdrawals', [address]) : null,
+    ]);
+    return { market: market || BigInt(0), auctionHouse: auctionHouse || BigInt(0) };
+  }
+
+  /**
    * Checks if an address has any pending withdrawals
    * @param address The address to check for withdrawals
    * @returns Promise resolving to the total pending withdrawal amount as a bigint
    */
   async checkHasWithdrawal(address: string): Promise<bigint> {
-    const pendingWithdrawals = await this.readMarketContract('pendingWithdrawals', [address]);
-    // const pendingWithdrawalsV2 = await this.readMarketContract('pendingWithdrawalsV2', [address]);
-    // console.log(pendingWithdrawals || BigInt(0)) + (pendingWithdrawalsV2 || BigInt(0));
-    return pendingWithdrawals || BigInt(0);
+    const { market, auctionHouse } = await this.getPendingWithdrawals(address);
+    return market + auctionHouse;
   }
 
   /**
@@ -297,27 +307,34 @@ export class Web3Service {
     return await this.transferHash(tokenId, marketAddress as `0x${string}`);
   }
 
+  /** Whether this build has an auction house to talk to. */
+  get hasAuctionHouse(): boolean {
+    return !!auctionHouseAddress && !/^0x0{40}$/i.test(auctionHouseAddress);
+  }
+
   /**
-   * Sends an item to the auction contract
-   * @param hashId The hash ID of the item to send
-   * @param duration The duration of the auction
-   * @param minBidIncrementPercentage The minimum bid increment percentage
-   * @param timeBuffer The time buffer
+   * Deposits an item into the auction house and starts its auction, in one transaction: the item's
+   * hashId (a transfer to the auction house), the deposit-and-auction signature, then the settings.
+   * @param duration Auction length in seconds (1 hour to 30 days)
+   * @param minBidIncrementPercentage How much each bid must beat the last by (1 to 100)
+   * @param timeBuffer A bid this close to the end (seconds) extends it to this long (5 to 60 minutes)
+   * @param reservePrice The lowest first bid, in wei (0 for none)
    * @returns Promise resolving to the transaction hash if successful
    */
   async sendToAuction(
     hashId: string,
     duration: number,
     minBidIncrementPercentage: number,
-    timeBuffer: number
+    timeBuffer: number,
+    reservePrice: bigint,
   ): Promise<string | undefined> {
+    if (!this.hasAuctionHouse) throw new Error('Auctions are not available');
+
     const sig = keccak256(stringToBytes('DEPOSIT_AND_AUCTION_SIGNATURE'));
+    const words = [duration, minBidIncrementPercentage, timeBuffer, reservePrice]
+      .map((value) => bytesToHex(numberToBytes(value, { size: 32 })));
 
-    const durationHex = bytesToHex(numberToBytes(duration, { size: 32 }));
-    const minBidIncrementPercentageHex = bytesToHex(numberToBytes(minBidIncrementPercentage, { size: 32 }));
-    const timeBufferHex = bytesToHex(numberToBytes(timeBuffer, { size: 32 }));
-
-    return await this.batchTransferHashes([hashId, sig, durationHex, minBidIncrementPercentageHex, timeBufferHex], auctionHouseAddress);
+    return await this.batchTransferHashes([hashId, sig, ...words], auctionHouseAddress);
   }
 
   /**
@@ -864,9 +881,18 @@ export class Web3Service {
    * @returns Promise resolving to the remaining withdrawal balance
    */
   async withdraw(): Promise<any> {
-    const hash = await this.writeMarketContract('withdraw', []);
-    const receipt = await this.waitForTransaction(hash!);
-    return await this.checkHasWithdrawal(receipt.from);
+    const address = getAccount(this.config).address;
+    if (!address) throw new Error('No wallet connected');
+
+    // One transaction for each contract holding something for this wallet
+    const { market, auctionHouse } = await this.getPendingWithdrawals(address);
+    if (market > BigInt(0)) {
+      await this.waitForTransaction((await this.writeMarketContract('withdraw', []))!);
+    }
+    if (auctionHouse > BigInt(0)) {
+      await this.waitForTransaction((await this.writeAuctionContract('withdraw', []))!);
+    }
+    return await this.checkHasWithdrawal(address);
   }
 
   /**

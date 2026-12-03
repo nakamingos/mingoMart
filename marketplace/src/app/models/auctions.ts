@@ -51,3 +51,20 @@ export function formatAuction(auction: AuctionResult): Auction {
 export function isValidAuction(auction: Auction | null): auction is Auction {
   return auction !== null && auction.hashId !== '0x0000000000000000000000000000000000000000000000000000000000000000';
 }
+
+/**
+ * The lowest bid the contract will accept (createBid), in wei. The first bid must be at least the
+ * reserve price (or 1 wei with no reserve); each later bid must beat the current one by
+ * minBidIncrementPercentage, and by at least 1 wei.
+ */
+export function getMinimumBid(auction: Pick<Auction, 'amount' | 'minBidIncrementPercentage' | 'reservePrice'>): bigint {
+  const amount = BigInt(auction.amount || 0);
+  if (amount > BigInt(0)) {
+    let increment = (amount * BigInt(auction.minBidIncrementPercentage || 0)) / BigInt(100);
+    if (increment === BigInt(0)) increment = BigInt(1);
+    return amount + increment;
+  }
+
+  const reserve = BigInt(auction.reservePrice || 0);
+  return reserve > BigInt(0) ? reserve : BigInt(1);
+}

@@ -5,11 +5,12 @@ import { RouterModule } from '@angular/router';
 
 import { Store } from '@ngrx/store';
 import { toObservable } from '@angular/core/rxjs-interop';
-import { combineLatest, delay, distinctUntilChanged, filter, map, of, switchMap, tap } from 'rxjs';
-import { zeroAddress } from 'viem';
+import { combineLatest, delay, distinctUntilChanged, filter, firstValueFrom, map, of, switchMap, tap } from 'rxjs';
+import { formatEther, zeroAddress } from 'viem';
 
 import { Collection } from '@/models/data.state';
-import { MarketItem } from '@/models/db';
+import { Auction, MarketItem } from '@/models/db';
+import { getMinimumBid } from '@/models/auctions';
 import { GlobalState, Notification } from '@/models/global-state';
 
 import { Web3Service } from '@/services/web3.service';
@@ -24,6 +25,7 @@ import { WeiToEthPipe } from '@/pipes/wei-to-eth.pipe';
 import { WalletAddressDirective } from '@/directives/wallet-address.directive';
 
 import { upsertNotification } from '@/state/notification/notification.actions';
+import * as appStateSelectors from '@/state/app/app-state.selectors';
 
 @Component({
   standalone: true,
@@ -89,7 +91,10 @@ export class AuctionComponent {
   bidValue = new FormControl<number | null>(null);
 
   auctionComplete = signal(false);
-  inputError = signal(false);
+  /** Why the last bid wasn't sent, shown under the bid form */
+  bidError = signal<string | null>(null);
+
+  walletAddress$ = this.store.select(appStateSelectors.selectWalletAddress);
 
   constructor(
     private store: Store<GlobalState>,
@@ -98,14 +103,50 @@ export class AuctionComponent {
     public utilSvc: UtilService,
   ) {}
 
-  async submitBid(): Promise<void> {
+  /** The lowest bid the contract will accept, in ETH, for the bid box */
+  minimumBidEth(auction: Auction): string {
+    return formatEther(getMinimumBid(auction));
+  }
+
+  hasReserve(auction: Auction): boolean {
+    return BigInt(auction.reservePrice || 0) > BigInt(0);
+  }
+
+  /**
+   * Checks a bid against the contract's rules, so the wallet isn't asked to send one that would
+   * fail. Returns why it would fail, or null.
+   */
+  private checkBid(auction: Auction, bidValue: number | null, address: string | null | undefined): string | null {
+    if (!address) return 'Connect a wallet to bid';
+    if (auction.settled || this.auctionComplete()) return 'This auction has ended';
+    if (address.toLowerCase() === auction.prevOwner?.toLowerCase()) return 'You can\'t bid on your own auction';
+    if (address.toLowerCase() === auction.bidder?.toLowerCase()) return 'You already have the highest bid';
+    if (!bidValue || bidValue <= 0) return 'Enter a bid';
+
+    let wei: bigint;
+    try {
+      wei = this.web3Svc.ethToWei(bidValue); // the same conversion createBid sends
+    } catch {
+      return 'Enter a valid amount';
+    }
+
+    const minimum = getMinimumBid(auction);
+    if (wei < minimum) return `The lowest bid is ${formatEther(minimum)} ETH`;
+    return null;
+  }
+
+  async submitBid(auction: Auction): Promise<void> {
     // Get the item
     const item = this.item();
     if (!item) throw new Error('MarketItem not found');
 
     // Get the bid value
     const bidValue: number | null = this.bidValue.value;
-    if (!bidValue) throw new Error('You must enter a bid value');
+    const address = await firstValueFrom(this.walletAddress$);
+
+    const problem = this.checkBid(auction, bidValue, address);
+    this.bidError.set(problem);
+    if (problem || !bidValue) return;
 
     // Create the notification
     let notification: Notification = {
@@ -130,7 +171,7 @@ export class AuctionComponent {
       // });
 
       // Send the tx
-      const hash = await this.web3Svc.createBid(bidValue, item.hashId, item.prevOwner!);
+      const hash = await this.web3Svc.createBid(bidValue, item.hashId, auction.prevOwner!);
       if (!hash) throw new Error('Transaction failed');
 
       // Reset the bid value
@@ -171,9 +212,10 @@ export class AuctionComponent {
     }
   }
 
-  async settleAuction(): Promise<void> {
+  async settleAuction(auction: Auction): Promise<void> {
     const item = this.item();
     if (!item) throw new Error('MarketItem not found');
+    if (auction.settled) return;
 
     // Create the notification
     let notification: Notification = {
@@ -197,7 +239,7 @@ export class AuctionComponent {
       // });
 
       // Send the tx
-      const hash = await this.web3Svc.settleAuction(item.hashId, item.prevOwner!);
+      const hash = await this.web3Svc.settleAuction(item.hashId, auction.prevOwner!);
       if (!hash) throw new Error('Transaction failed');
 
       // Reset the bid value
@@ -240,6 +282,7 @@ export class AuctionComponent {
 
   resetBid(): void {
     this.bidValue.reset();
+    this.bidError.set(null);
   }
 
   handleTimeLeft(timeLeft: any): void {

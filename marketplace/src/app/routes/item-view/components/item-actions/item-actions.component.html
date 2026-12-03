@@ -11,7 +11,7 @@
       } -->
 
       <!-- Escrow actions (Send) -->
-      @if ((config$ | async)?.auctions && !item.isAuctioned) {
+      @if ((config$ | async)?.auctions && web3Svc.hasAuctionHouse && !item.isAuctioned) {
         @if ((item.owner | lowercase) === (address | lowercase)) {
           <button class="send-to-auction-button" (click)="auctionAction()" [class.active]="actionsState().auction">
             <span>Send to auction</span>
@@ -191,6 +191,13 @@
 
         </div>
       </div>
+
+      <div class="row">
+        <div class="auction-reserve-price">
+          <label i18n for="auction-reserve-price">Reserve Price (optional)</label>
+          <input type="number" id="auction-reserve-price" min="0" placeholder="No reserve" [formControl]="auctionReservePrice" />
+        </div>
+      </div>
     </div>
 
     <button
@@ -206,12 +213,12 @@
         <div class="row row-2">
           <div class="auction-min-bid-increment-percentage">
             <label i18n for="auction-min-bid-increment-percentage">Bid Increment %</label>
-            <input #auctionMinBidIncrementPercentageInput type="number" id="auction-min-bid-increment-percentage" [formControl]="auctionMinBidIncrementPercentage" />
+            <input #auctionMinBidIncrementPercentageInput type="number" id="auction-min-bid-increment-percentage" min="1" max="100" placeholder="5" [formControl]="auctionMinBidIncrementPercentage" />
           </div>
 
           <div class="auction-time-buffer">
-            <label i18n for="auction-time-buffer">Time Buffer</label>
-            <input #auctionTimeBufferMinutesInput type="number" id="auction-time-buffer" [formControl]="auctionTimeBufferMinutes" />
+            <label i18n for="auction-time-buffer">Time Buffer (minutes)</label>
+            <input #auctionTimeBufferMinutesInput type="number" id="auction-time-buffer" min="5" max="60" placeholder="5" [formControl]="auctionTimeBufferMinutes" />
           </div>
         </div>
       </div>

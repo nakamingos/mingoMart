@@ -43,12 +43,19 @@
       </div>
 
       <div class="bid-info-item current-bid">
-        <div class="label">
-          {{ auctionComplete() ? 'Winning' : 'Current' }}
-        </div>
-        <div class="value">
-          <span class="eth-symbol">Ξ</span>{{ ((auction.amount | weiToEth) || '0') | number }}
-        </div>
+        @if (auction.amount === '0' && hasReserve(auction)) {
+          <div class="label">Reserve</div>
+          <div class="value">
+            <span class="eth-symbol">Ξ</span>{{ (auction.reservePrice | weiToEth) | number : '1.0-8' }}
+          </div>
+        } @else {
+          <div class="label">
+            {{ auctionComplete() ? 'Winning' : 'Current' }}
+          </div>
+          <div class="value">
+            <span class="eth-symbol">Ξ</span>{{ ((auction.amount | weiToEth) || '0') | number : '1.0-8' }}
+          </div>
+        }
       </div>
 
       <div class="bid-info-item time-remaining">
@@ -62,10 +69,10 @@
       </div>
     </div>
 
-    @if (auctionComplete()) {
+    @if (auctionComplete() || auction.settled) {
       <div
         class="messages-wrapper"
-        [class.message]="auctionComplete()">
+        [class.message]="true">
 
         @if (auction.bidder === zeroAddr) {
           <p>This auction ended with no bids</p>
@@ -73,12 +80,16 @@
           <p>This auction was won by <app-address [address]="auction.bidder" /></p>
         }
 
-        <button
-          class="settle-auction"
-          (click)="settleAuction()">
+        @if (auction.settled) {
+          <p>Settled</p>
+        } @else {
+          <button
+            class="settle-auction"
+            (click)="settleAuction(auction)">
 
-          Anyone can settle this auction
-        </button>
+            Anyone can settle this auction
+          </button>
+        }
       </div>
     } @else {
       <div class="form-wrapper">
@@ -87,7 +98,8 @@
             <input
               type="number"
               [formControl]="bidValue"
-              [placeholder]="(((auction.amount | weiToEth) + ((auction.amount | weiToEth) * auction.minBidIncrementPercentage / 100)) | number : '1.0-8') + ' ETH or more'"
+              [placeholder]="minimumBidEth(auction) + ' ETH or more'"
+              (input)="bidError.set(null)"
             />
 
             <div class="info">
@@ -96,12 +108,16 @@
           </div>
 
           <button
-            (click)="submitBid()"
+            (click)="submitBid(auction)"
             type="submit">
 
             Place Bid
           </button>
         </div>
+
+        @if (bidError(); as error) {
+          <p class="bid-error">{{ error }}</p>
+        }
       </div>
     }
 
@@ -158,7 +174,6 @@
 
       <button
         [class.disabled]="true"
-        (click)="submitBid()"
         type="submit">
 
         Place Bid
