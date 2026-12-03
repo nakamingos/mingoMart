@@ -39,8 +39,8 @@ export class BreadcrumbsComponent {
   customizeEnabled = signal(true);
 
   /**
-   * The painted PFP as a PNG, made as soon as it's painted. Phones only allow the share sheet
-   * straight from a tap, so it has to be ready before Save is pressed.
+   * The painted PFP as a PNG, made as soon as it's painted, so Save starts the download straight
+   * from the tap (some phone browsers block downloads started after waiting).
    */
   private pfpFile: File | null = null;
   /** Ignores a slower earlier paint that finishes after a newer one */
@@ -164,25 +164,14 @@ export class BreadcrumbsComponent {
   }
 
   /**
-   * Saves the PFP. Phones get the share sheet (Save Image / Save to Photos): they won't open or
-   * download the image's data: URL. Everything else downloads the file.
+   * Downloads the PFP as a PNG file, on phones too: they won't save the image's data: URL, but
+   * they do ask to download a file.
    */
   downloadCanvas(): void {
     const file = this.pfpFile;
     if (!file) return;
 
-    // Called straight from the tap, with nothing awaited first, or phones refuse the share sheet
-    const isTouch = window.matchMedia('(pointer: coarse)').matches;
-    if (isTouch && navigator.canShare?.({ files: [file] })) {
-      navigator.share({ files: [file] })
-        .catch((error) => {
-          // Closing the share sheet isn't an error
-          if (error?.name !== 'AbortError') this.downloadFile(file);
-        });
-    } else {
-      this.downloadFile(file);
-    }
-
+    this.downloadFile(file);
     this.pfpOptionsActive.set(false);
   }
 
