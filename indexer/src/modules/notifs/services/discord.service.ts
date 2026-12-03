@@ -15,6 +15,9 @@ export class DiscordService {
   /** Discord client instance */
   private client: Client;
 
+  /** The role pinged with each sale, found by name in the channel's server. */
+  private readonly SALES_ROLE_NAME = 'salesbot';
+
   constructor(
     private readonly configSvc: AppConfigService
   ) {}
@@ -77,7 +80,16 @@ export class DiscordService {
       exampleEmbed.setImage(data.imageUrl);
     }
 
-    await channel.send({ embeds: [exampleEmbed], files });
+    // Ping the sales role in the message itself: mentions inside embeds don't notify anyone.
+    const role = channel.guild.roles.cache.find((r) => r.name.toLowerCase() === this.SALES_ROLE_NAME);
+    if (!role) Logger.warn(`Discord role @${this.SALES_ROLE_NAME} not found; posting without a ping`);
+
+    await channel.send({
+      ...(role && { content: `<@&${role.id}>` }),
+      allowedMentions: { roles: role ? [role.id] : [] },
+      embeds: [exampleEmbed],
+      files,
+    });
   }
 }
 
