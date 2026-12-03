@@ -159,3 +159,27 @@ contract FeeMutatingOwner {
         }
     }
 }
+
+/// Starts an auction from its constructor, while it has no code yet.
+contract ConstructingAuctionSeller {
+    constructor(address auctionHouse, bytes memory auctionData) {
+        (bool ok, bytes memory reason) = auctionHouse.call(auctionData);
+        if (!ok) {
+            assembly {
+                revert(add(reason, 32), mload(reason))
+            }
+        }
+    }
+}
+
+/// Minimal smart-account code for an EIP-7702 wallet to delegate to: makes any call it is asked to.
+contract CallForwarder {
+    function forward(address target, bytes calldata data) external {
+        (bool ok, bytes memory reason) = target.call(data);
+        if (!ok) {
+            assembly {
+                revert(add(reason, 32), mload(reason))
+            }
+        }
+    }
+}

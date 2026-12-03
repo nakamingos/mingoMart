@@ -104,8 +104,11 @@ contract MingoMartAuctionHouse is
         uint256 timeBuffer,
         uint256 reservePrice
     ) internal {
-        // Prevent contracts from creating auctions (sellers must be EOAs)
-        if (owner.code.length != 0) revert SellersMustBeEOAs();
+        // Prevent contracts from creating auctions: the seller must have sent the transaction
+        // themselves. A contract can never be tx.origin, including one calling from its
+        // constructor (which has no code yet). EIP-7702 smart-account wallets are still EOAs and
+        // can sell when they send the transaction directly, which is also how they deposit.
+        if (owner != tx.origin) revert SellersMustBeEOAs();
 
         IAuctionHouse.Auction memory _auction = auctions[owner][hashId];
 

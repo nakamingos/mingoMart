@@ -380,14 +380,23 @@ describe("MingoMartAuctionHouse", function () {
       ).to.be.revertedWithCustomError(house, "SellersMustBeEOAs");
     });
 
-    it("also rejects EIP-7702 smart-account wallets as sellers (they have code)", async function () {
-      // A normal wallet that has turned on a 7702 "smart account" delegation now has code,
-      // so the EOA check treats it as a contract even though it sent the transaction itself.
+    it("rejects a contract starting an auction from its constructor (it has no code yet)", async function () {
+      const factory = await ethers.getContractFactory("ConstructingAuctionSeller");
+      await expect(factory.deploy(houseAddress, auctionCalldata(itemA))).to.be.revertedWithCustomError(
+        house,
+        "SellersMustBeEOAs"
+      );
+      expect(await house.auctionId()).to.equal(0);
+    });
+
+    /** A fresh wallet with 1 ETH that has turned on an EIP-7702 smart-account delegation. */
+    async function smartAccountWallet() {
+      const forwarder = await (await ethers.getContractFactory("CallForwarder")).deploy();
       const wallet = ethers.Wallet.createRandom().connect(ethers.provider);
       await owner.sendTransaction({ to: wallet.address, value: ethers.parseEther("1") });
 
       const authorization = await wallet.authorize({
-        address: await points.getAddress(),
+        address: await forwarder.getAddress(),
         nonce: (await wallet.getNonce()) + 1,
       });
       await (
@@ -395,9 +404,25 @@ describe("MingoMartAuctionHouse", function () {
       ).wait();
       expect(await ethers.provider.getCode(wallet.address)).to.match(/^0xef0100/);
 
+      return { wallet, account: forwarder.attach(wallet.address) as typeof forwarder };
+    }
+
+    it("lets an EIP-7702 smart-account wallet sell when it sends the transaction itself", async function () {
+      const { wallet } = await smartAccountWallet();
+
+      await expect(wallet.sendTransaction({ to: houseAddress, data: auctionCalldata(itemA) }))
+        .to.emit(house, "AuctionCreated");
+      expect((await house.getAuction(wallet.address, itemA)).owner).to.equal(wallet.address);
+    });
+
+    it("rejects a smart-account wallet's auction sent by someone else (a relayer)", async function () {
+      const { wallet, account } = await smartAccountWallet();
+
+      // The relayer calls the wallet's smart-account code, which calls the auction house as the wallet
       await expect(
-        wallet.sendTransaction({ to: houseAddress, data: auctionCalldata(itemA) })
+        account.connect(bob).forward(houseAddress, auctionCalldata(itemA))
       ).to.be.revertedWithCustomError(house, "SellersMustBeEOAs");
+      expect((await house.getAuction(wallet.address, itemA)).startTime).to.equal(0);
     });
 
     it("does not accept plain ether or ether sent with a deposit", async function () {
