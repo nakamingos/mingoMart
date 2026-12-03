@@ -997,21 +997,24 @@ export class StorageService {
   ////////////////////////////////////////////////////////////////////////////////
 
   /**
-   * Creates a new auction in the database
-   * @param args - Object containing auction details
-   * @param createdAt - Timestamp when auction was created
+   * Saves a new auction. Processing the block again leaves the saved auction (and any bids or
+   * settlement since) as it is.
    */
   async createAuction(
     args: {
+      auctionId: bigint;
       hashId: string;
       owner: string;
-      auctionId: bigint;
       startTime: bigint;
       endTime: bigint;
+      duration: bigint;
+      minBidIncrementPercentage: number;
+      timeBuffer: bigint;
+      reservePrice: bigint;
     },
     createdAt: Date
   ): Promise<void> {
-    const response: db.AuctionResponse = await this.supabase
+    const { error } = await this.supabase
       .from('auctions' + this.suffix)
       .upsert({
         auctionId: Number(args.auctionId),
@@ -1023,115 +1026,65 @@ export class StorageService {
         endTime: new Date(Number(args.endTime) * 1000),
         bidder: zeroAddress,
         settled: false,
-      });
+        duration: Number(args.duration),
+        minBidIncrementPercentage: Number(args.minBidIncrementPercentage),
+        timeBuffer: Number(args.timeBuffer),
+        reservePrice: args.reservePrice.toString(),
+      }, { onConflict: 'auctionId', ignoreDuplicates: true });
 
-    const { error } = response;
     if (error) throw error;
-
     Logger.log('Auction created', args.hashId);
   }
 
-  /**
-   * Creates a new auction bid in the database
-   * @param args - Object containing bid details
-   * @param txn - The transaction containing the bid
-   * @param createdAt - Timestamp when bid was created
-   */
-  async createAuctionBid(
-    args: {
-      hashId: string,
-      auctionId: bigint,
-      sender: string,
-      value: bigint,
-      extended: boolean
-    },
-    txn: Transaction,
-    createdAt: Date
-  ): Promise<void> {
-    const { data: auctionsData, error: auctionsError } = await this.supabase
-      .from('auctions' + this.suffix)
-      .update({
-        amount: args.value.toString(),
-        bidder: args.sender.toLowerCase()
-      })
-      .eq('auctionId', Number(args.auctionId));
-
-    if (auctionsError) throw auctionsError;
-
-    const { data: bidsData, error: bidsError } = await this.supabase
+  /** Saves a bid. A bid that is already saved (same log) is left alone. */
+  async addAuctionBid(args: {
+    txId: string;
+    auctionId: number;
+    bidder: string;
+    value: bigint;
+    extended: boolean;
+    txHash: string;
+    createdAt: Date;
+  }): Promise<void> {
+    const { error } = await this.supabase
       .from('auctionBids' + this.suffix)
-      .insert({
-        auctionId: Number(args.auctionId),
-        createdAt: createdAt,
-        fromAddress: args.sender.toLowerCase(),
+      .upsert({
+        txId: args.txId,
+        auctionId: args.auctionId,
+        createdAt: args.createdAt,
+        fromAddress: args.bidder.toLowerCase(),
         amount: args.value.toString(),
-        txHash: txn.hash.toLowerCase(),
-      });
-
-    if (bidsError) throw bidsError;
-    Logger.log(`Bid created`, args.hashId);
-  }
-
-  /**
-   * Settles an auction in the database
-   * @param args - Object containing settlement details
-   */
-  async settleAuction(
-    args: {
-      hashId: string,
-      auctionId: bigint,
-      winner: string,
-      amount: bigint
-    }
-  ): Promise<void> {
-    const { data, error } = await this.supabase
-      .from('auctions' + this.suffix)
-      .update({
-        settled: true,
-      })
-      .eq('hashId', args.hashId.toLowerCase());
+        extended: !!args.extended,
+        txHash: args.txHash.toLowerCase(),
+      }, { onConflict: 'txId', ignoreDuplicates: true });
 
     if (error) throw error;
-    Logger.log(`Auction settled`, args.hashId);
+    Logger.log(`Bid saved`, `auction ${args.auctionId}`);
   }
 
-  /**
-   * Extends an auction's end time
-   * @param args - Object containing extension details
-   */
-  async extendAuction(
-    args: {
-      hashId: string,
-      auctionId: bigint,
-      endTime: bigint
-    }
+  /** Updates a saved auction. */
+  async updateAuction(
+    auctionId: number,
+    changes: Partial<Pick<db.Auction, 'amount' | 'bidder' | 'endTime' | 'settled'>>
   ): Promise<void> {
-    const { data, error } = await this.supabase
+    const { error } = await this.supabase
       .from('auctions' + this.suffix)
-      .update({
-        endTime: new Date(Number(args.endTime) * 1000),
-      })
-      .eq('auctionId', Number(args.auctionId));
-
-    if (error) throw error;
-    Logger.log(`Auction extended`, args.hashId);
-  }
-
-  /**
-   * Gets an auction by its hash ID
-   * @param hashId - The hash ID to look up
-   * @returns The auction if found, null otherwise
-   */
-  async getAuctionById(auctionId: number): Promise<db.Auction> {
-    const response: db.AuctionResponse = await this.supabase
-      .from('auctions' + this.suffix)
-      .select('*')
+      .update(changes)
       .eq('auctionId', auctionId);
 
-    const { data, error } = response;
     if (error) throw error;
-    if (data?.length) return data[0];
-    return null;
+  }
+
+  /** A saved auction, or null if there is none with this ID. */
+  async getAuctionById(auctionId: number): Promise<db.Auction | null> {
+    const { data, error }: db.AuctionResponse = await this.supabase
+      .from('auctions' + this.suffix)
+      .select('*')
+      .eq('auctionId', auctionId)
+      .limit(1);
+
+    if (error) throw error;
+    return data?.[0] ?? null;
   }
 
   ////////////////////////////////////////////////////////////////////////////////

@@ -107,6 +107,8 @@ export interface Auction {
   duration: number,
   minBidIncrementPercentage: number,
   timeBuffer: number,
+  /** Lowest first bid, in wei */
+  reservePrice: string,
 
   createdAt?: string
 }

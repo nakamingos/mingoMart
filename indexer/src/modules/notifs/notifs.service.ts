@@ -147,7 +147,8 @@ export class NotifsService implements OnModuleInit {
 
     const pnlRows = await this.getSellerPnlRows(event);
 
-    const title = `${collection.singleName} #${ethscription.tokenId} was flipped`;
+    const sold = event.venue === 'mingomart-auction' ? 'was won at auction' : 'was flipped';
+    const title = `${collection.singleName} #${ethscription.tokenId} ${sold}`;
     const message = [
       this.messageRow('From', fromAddress),
       this.messageRow('To', toAddress),

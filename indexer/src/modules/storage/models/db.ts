@@ -84,15 +84,25 @@ export interface Auction {
   endTime: Date | null;
   bidder: string | null;
   settled: boolean;
+  /** Seconds */
+  duration: number | null;
+  minBidIncrementPercentage: number | null;
+  /** Seconds */
+  timeBuffer: number | null;
+  /** Wei */
+  reservePrice: string;
 }
 
 export interface AuctionBid {
   id: bigint;
+  /** The bid's log, from getLogEventId */
+  txId: string | null;
   createdAt: Date;
   auctionId: bigint;
   fromAddress: string;
   amount: string;
   extended: boolean;
+  txHash: string | null;
 }
 
 export interface Ethscription {

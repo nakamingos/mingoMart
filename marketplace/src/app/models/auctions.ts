@@ -26,6 +26,7 @@ export interface RawAuction {
   duration: bigint;
   minBidIncrementPercentage: number; // uint8 is already a number
   timeBuffer: bigint;
+  reservePrice: bigint;
 }
 
 // Type-safe conversion utility
@@ -42,6 +43,7 @@ export function formatAuction(auction: AuctionResult): Auction {
     duration: Number(auction.duration),
     minBidIncrementPercentage: Number(auction.minBidIncrementPercentage),
     timeBuffer: Number(auction.timeBuffer),
+    reservePrice: auction.reservePrice.toString(),
   };
 }
 
