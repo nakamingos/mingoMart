@@ -1,6 +1,8 @@
 .vscode
 .cursor
-.github
+# Only the GitHub Actions workflows are kept
+.github/*
+!.github/workflows/
 .codex
 playground
 website

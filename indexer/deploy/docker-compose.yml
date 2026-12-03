@@ -1,16 +1,14 @@
 # Mingo Mart relay on one server: indexer + Redis + Caddy (HTTPS).
 #
-#   docker compose up -d --build      start / update
+#   ./deploy.sh                       update to the newest image (GitHub Actions runs this)
 #   docker compose logs -f indexer    follow the indexer
 #   docker compose down               stop (Redis data is kept in its volume)
 #
 # Secrets live in .env.server next to this file (never committed); see README.md.
 services:
   indexer:
-    build:
-      # The repo root, for the shared Yarn release; /.dockerignore limits what is sent
-      context: ../..
-      dockerfile: indexer/Dockerfile
+    # Built by GitHub Actions from indexer/Dockerfile (.github/workflows/deploy-indexer.yml)
+    image: ghcr.io/nakamingos/mingomart-indexer:latest
     restart: unless-stopped
     env_file: .env.server
     environment:
