@@ -1,7 +1,7 @@
 /**
- * Deploys the Mingo Mart fixed-price market: Points (optional), the MingoMartMarket implementation
- * and the MingoMartMarketProxy that fronts it, then grants the market POINTS_MANAGER_ROLE and checks
- * the result.
+ * Deploys Mingo Mart: Points (optional), the fixed-price market (the MingoMartMarket implementation
+ * and the MingoMartMarketProxy that fronts it) and the MingoMartAuctionHouse, then grants the market
+ * and the auction house POINTS_MANAGER_ROLE and checks the result.
  *
  * Usage:
  *   yarn hardhat run scripts/deploy-mingomart-market.ts --network <network>
@@ -9,13 +9,16 @@
  * Env (all optional):
  *   POINTS_ADDRESS   Reuse an existing V1MingoMart Points contract instead of deploying one.
  *   MARKET_VERSION   contractVersion passed to initialize (default 1).
- *   NEW_OWNER        Hand everything to this address after deploying (e.g. a hardware wallet):
- *                    market ownership, the ProxyAdmin (upgrade rights) and, for a Points contract
- *                    deployed here, its admin role. The deployer's roles are renounced.
+ *   NEW_OWNER        Hand everything to this address after deploying (e.g. a Safe): market and
+ *                    auction house ownership, the ProxyAdmin (upgrade rights) and, for a Points
+ *                    contract deployed here, its admin role. The deployer's roles are renounced.
  *   DEPLOY_CONFIRM   Required on any non-local network; must equal the network name.
  *
  * Safety notes (why it's done this way):
  * - The latest implementation is deployed directly at version 1; there is no upgrade history.
+ * - The auction house is not upgradeable: its Points address is set in its constructor (changeable
+ *   later by its owner). It needs POINTS_MANAGER_ROLE before a fee is turned on, or every settlement
+ *   with a fee reverts, so the role is granted here while the deployer is still a Points admin.
  * - MingoMartMarketProxy runs initialize() inside its own constructor, so the proxy is never left
  *   uninitialised (no one can front-run initialize). Its ProxyAdmin is created owned by the deployer.
  * - The implementation's constructor calls _disableInitializers(); this script checks that both the
@@ -28,7 +31,7 @@ import fs from 'fs';
 import path from 'path';
 import hre from 'hardhat';
 import { upgrades as upgradesFor } from '@openzeppelin/hardhat-upgrades';
-import type { MingoMartMarket, Points as PointsContract } from '../typechain-types/index.js';
+import type { MingoMartAuctionHouse, MingoMartMarket, Points as PointsContract } from '../typechain-types/index.js';
 
 // One connection for the whole run (--network picks it; in-memory chain by default)
 const connection = await hre.network.create();
@@ -38,6 +41,7 @@ const upgrades = await upgradesFor(hre, connection);
 const MARKET = 'contracts/V1MingoMart/MingoMartMarket.sol:MingoMartMarket';
 const POINTS = 'contracts/V1MingoMart/Points.sol:Points';
 const PROXY = 'contracts/V1MingoMart/MingoMartProxy.sol:MingoMartMarketProxy';
+const AUCTION_HOUSE = 'contracts/V1MingoMart/MingoMartAuctionHouse.sol:MingoMartAuctionHouse';
 // The implementation's only constructor code is _disableInitializers(), which is the safe pattern.
 const UPGRADE_OPTS = { kind: 'transparent' as const, unsafeAllow: ['constructor' as const] };
 const LOCAL_CHAIN_ID = 1337n;
@@ -76,6 +80,8 @@ async function main() {
   const isInMemory = connection.networkConfig.type === 'edr-simulated';
   const { chainId } = await ethers.provider.getNetwork();
   const [deployer] = await ethers.getSigners();
+  const startBalance = await ethers.provider.getBalance(deployer.address);
+  const startBlock = await ethers.provider.getBlockNumber();
   // Not by name alone: a `localhost` node on another chain ID (e.g. a mainnet RPC) is not local
   const isLocal = isInMemory || (network === 'localhost' && chainId === LOCAL_CHAIN_ID);
 
@@ -85,7 +91,7 @@ async function main() {
 
   console.log('=====================================================================');
   console.log(`Network:   ${network} (chainId ${chainId})`);
-  console.log(`Deployer:  ${deployer.address} (${ethers.formatEther(await ethers.provider.getBalance(deployer.address))} ETH)`);
+  console.log(`Deployer:  ${deployer.address} (${ethers.formatEther(startBalance)} ETH)`);
   console.log(`Points:    ${existingPoints ?? 'deploy a new one'}`);
   console.log(`Version:   ${version}`);
   console.log(`New owner: ${newOwner ?? '(none — deployer keeps ownership)'}`);
@@ -135,20 +141,30 @@ async function main() {
   console.log(`Market implementation:    ${implementationAddress}`);
   console.log(`ProxyAdmin:               ${proxyAdminAddress}`);
 
-  // 3. Points role -----------------------------------------------------------------------------
+  // 3. Auction house -----------------------------------------------------------------------------
+  const AuctionHouse = await ethers.getContractFactory(AUCTION_HOUSE);
+  const auctionHouse = (await AuctionHouse.deploy(pointsAddress)) as MingoMartAuctionHouse;
+  await auctionHouse.waitForDeployment();
+  const auctionHouseAddress = await auctionHouse.getAddress();
+  const auctionReceipt = await auctionHouse.deploymentTransaction()!.wait();
+  console.log(`Auction house deployed:   ${auctionHouseAddress}`);
+
+  // 4. Points roles ------------------------------------------------------------------------------
   const MANAGER_ROLE = await points.POINTS_MANAGER_ROLE();
   const ADMIN_ROLE = await points.DEFAULT_ADMIN_ROLE();
   const canGrant = await points.hasRole(ADMIN_ROLE, deployer.address);
   if (canGrant) {
     await (await points.grantRole(MANAGER_ROLE, marketAddress)).wait();
-    console.log('Granted POINTS_MANAGER_ROLE to the market proxy');
+    await (await points.grantRole(MANAGER_ROLE, auctionHouseAddress)).wait();
+    console.log('Granted POINTS_MANAGER_ROLE to the market proxy and the auction house');
   } else {
-    console.log('\n!! Deployer is not a Points admin, so the role was NOT granted. A Points admin must call:');
+    console.log('\n!! Deployer is not a Points admin, so the roles were NOT granted. A Points admin must call:');
     console.log(`   Points(${pointsAddress}).grantRole(${MANAGER_ROLE}, ${marketAddress})`);
-    console.log('   Until then every sale with a fee will revert.\n');
+    console.log(`   Points(${pointsAddress}).grantRole(${MANAGER_ROLE}, ${auctionHouseAddress})`);
+    console.log('   Until then every sale and auction settlement with a fee will revert.\n');
   }
 
-  // 4. Hand over ownership -----------------------------------------------------------------------
+  // 5. Hand over ownership -----------------------------------------------------------------------
   const proxyAdmin = await ethers.getContractAt(
     ['function owner() view returns (address)', 'function transferOwnership(address newOwner)'],
     proxyAdminAddress
@@ -156,6 +172,7 @@ async function main() {
   if (newOwner) {
     await (await market.transferOwnership(newOwner)).wait();
     await (await proxyAdmin.transferOwnership(newOwner)).wait();
+    await (await auctionHouse.transferOwnership(newOwner)).wait();
     if (deployedPoints) {
       await (await points.grantRole(ADMIN_ROLE, newOwner)).wait();
       await (await points.renounceRole(MANAGER_ROLE, deployer.address)).wait();
@@ -164,7 +181,7 @@ async function main() {
     console.log(`Ownership handed to ${newOwner}`);
   }
 
-  // 5. Checks ------------------------------------------------------------------------------------
+  // 6. Checks ------------------------------------------------------------------------------------
   console.log('\nChecks:');
   const expectedOwner = newOwner ?? deployer.address;
   check(
@@ -178,6 +195,13 @@ async function main() {
   check((await market.marketplaceFeeBps()) === BigInt(0), 'marketplace fee starts at 0 bps');
   check(!(await market.paused()), 'market is not paused');
   if (canGrant) check(await points.hasRole(MANAGER_ROLE, marketAddress), 'market proxy holds POINTS_MANAGER_ROLE');
+  check((await auctionHouse.owner()) === expectedOwner, `auction house owner is ${expectedOwner}`);
+  check((await auctionHouse.pointsAddress()) === pointsAddress, 'auction house points address is set');
+  check((await auctionHouse.marketplaceFeeBps()) === BigInt(0), 'auction house fee starts at 0 bps');
+  check(!(await auctionHouse.paused()), 'auction house is not paused');
+  if (canGrant) {
+    check(await points.hasRole(MANAGER_ROLE, auctionHouseAddress), 'auction house holds POINTS_MANAGER_ROLE');
+  }
   if (deployedPoints) {
     check(await points.hasRole(ADMIN_ROLE, expectedOwner), `Points admin is ${expectedOwner}`);
     if (newOwner) {
@@ -193,7 +217,7 @@ async function main() {
   await expectInitializeReverts('implementation', () => implementation.initialize.staticCall(version, pointsAddress));
   console.log('  ✓ implementation rejects initialize() (initializers disabled)');
 
-  // 6. Record ------------------------------------------------------------------------------------
+  // 7. Record ------------------------------------------------------------------------------------
   const record = {
     network,
     chainId: Number(chainId),
@@ -207,6 +231,10 @@ async function main() {
       proxyAdmin: proxyAdminAddress,
       deployBlock: deployReceipt?.blockNumber ?? null,
     },
+    auctionHouse: {
+      address: auctionHouseAddress,
+      deployBlock: auctionReceipt?.blockNumber ?? null,
+    },
     points: { address: pointsAddress, deployedHere: deployedPoints },
   };
   if (!isInMemory) {
@@ -219,9 +247,11 @@ async function main() {
 
   console.log('\nIndexer env:');
   console.log(`  MARKET_ADDRESS_L1=${marketAddress.toLowerCase()}`);
+  console.log(`  AUCTION_HOUSE_ADDRESS_L1=${auctionHouseAddress.toLowerCase()}`);
   console.log(`  POINTS_ADDRESS_L1=${pointsAddress.toLowerCase()}`);
   console.log('Frontend environment:');
   console.log(`  marketAddress: '${marketAddress.toLowerCase()}'`);
+  console.log(`  auctionHouseAddress: '${auctionHouseAddress.toLowerCase()}'`);
   console.log(`  pointsAddress: '${pointsAddress.toLowerCase()}'`);
   if (!isLocal) {
     console.log('\nVerify with:');
@@ -230,7 +260,19 @@ async function main() {
       `  yarn hardhat verify --network ${network} --contract ${PROXY} ${marketAddress} ${implementationAddress} ${version} ${pointsAddress}`
     );
     console.log('  (The ProxyAdmin is created by the proxy; Etherscan usually matches it to OpenZeppelin\'s source.)');
+    console.log(`  yarn hardhat verify --network ${network} --contract ${AUCTION_HOUSE} ${auctionHouseAddress} ${pointsAddress}`);
     if (deployedPoints) console.log(`  yarn hardhat verify --network ${network} --contract ${POINTS} ${pointsAddress}`);
+  }
+
+  const spent = startBalance - (await ethers.provider.getBalance(deployer.address));
+  console.log(`\nDeployer spent ${ethers.formatEther(spent)} ETH on gas.`);
+  if (isInMemory) {
+    // Every block here is ours, so this is the whole deploy's gas: multiply by a gas price to budget it.
+    let gasUsed = 0n;
+    for (let n = startBlock + 1; n <= (await ethers.provider.getBlockNumber()); n++) {
+      gasUsed += (await ethers.provider.getBlock(n))!.gasUsed;
+    }
+    console.log(`Total gas used: ${gasUsed.toLocaleString()}`);
   }
 }
 
