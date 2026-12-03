@@ -38,6 +38,14 @@ export class BreadcrumbsComponent {
   downloadEnabled = signal(false);
   customizeEnabled = signal(true);
 
+  /**
+   * The painted PFP as a PNG, made as soon as it's painted. Phones only allow the share sheet
+   * straight from a tap, so it has to be ready before Save is pressed.
+   */
+  private pfpFile: File | null = null;
+  /** Ignores a slower earlier paint that finishes after a newer one */
+  private paintId = 0;
+
   constructor(
     private ethscriptionSvc: EthscriptionService,
     public location: Location,
@@ -66,6 +74,8 @@ export class BreadcrumbsComponent {
 
     // Disable download while painting
     this.downloadEnabled.set(false);
+    this.pfpFile = null;
+    const paintId = ++this.paintId;
 
     try {
       const transparent = this.transparentCheck.value;
@@ -102,7 +112,8 @@ export class BreadcrumbsComponent {
       const dataUrl = await this.getItemImage(item, !!(transparent && hasBackgrounds));
       const image = await this.createImage(dataUrl);
 
-      if (!image) return;
+      // A newer paint (the transparent toggle, or another item) has started
+      if (!image || paintId !== this.paintId) return;
 
       this.ctx.drawImage(
         image,
@@ -111,6 +122,10 @@ export class BreadcrumbsComponent {
         this.width / this.scale,
         this.height / this.scale
       );
+
+      const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'));
+      if (!blob || paintId !== this.paintId) return;
+      this.pfpFile = new File([blob], this.fileName(item), { type: 'image/png' });
 
       // Enable download after painting is complete
       this.downloadEnabled.set(true);
@@ -143,17 +158,44 @@ export class BreadcrumbsComponent {
     });
   }
 
+  private fileName(item: MarketItem): string {
+    const name = (item.collection?.singleName || item.collection?.name || 'item').trim().replace(/\s+/g, '-');
+    return `${name}#${item.tokenId}${this.transparentCheck.value ? '_transparent' : ''}.png`;
+  }
+
+  /**
+   * Saves the PFP. Phones get the share sheet (Save Image / Save to Photos): they won't open or
+   * download the image's data: URL. Everything else downloads the file.
+   */
   downloadCanvas(): void {
-    if (!this.item()) return;
+    const file = this.pfpFile;
+    if (!file) return;
 
-    const name = this.item()!.collection?.singleName?.replace(' ', '-') + '#' + this.item()!.tokenId + (this.transparentCheck.value ? '_transparent' : '');
-    const link = document.createElement('a');
-    if (window.innerWidth > 800) link.download = name + '.png';
+    // Called straight from the tap, with nothing awaited first, or phones refuse the share sheet
+    const isTouch = window.matchMedia('(pointer: coarse)').matches;
+    if (isTouch && navigator.canShare?.({ files: [file] })) {
+      navigator.share({ files: [file] })
+        .catch((error) => {
+          // Closing the share sheet isn't an error
+          if (error?.name !== 'AbortError') this.downloadFile(file);
+        });
+    } else {
+      this.downloadFile(file);
+    }
 
-    link.target = '_blank';
-    link.href = this.pfp.nativeElement.toDataURL('image/png;base64');
-    link.click();
     this.pfpOptionsActive.set(false);
+  }
+
+  private downloadFile(file: File): void {
+    const url = URL.createObjectURL(file);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = file.name;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    // Give the browser time to start the download before the file goes away
+    setTimeout(() => URL.revokeObjectURL(url), 60_000);
   }
 
   togglePfpOptions(): void {
