@@ -1,0 +1,23 @@
+{
+  "network": "mainnet",
+  "chainId": 1,
+  "deployer": "0xbd8c606994fAc56677A19Af195676224a165e2Fa",
+  "owner": "0x2c75a6cfA7Ca30f585f31EDdE67F3618037268B8",
+  "contractVersion": 1,
+  "points": {
+    "address": "0x2Acc83930eAcbb91dE7cfB0DaBaac5Faf02450A6",
+    "deployedHere": true
+  },
+  "market": {
+    "proxy": "0x7D5897f180fB74Fb47FaBf654FE369D2B71bbdBe",
+    "implementation": "0xC94206f54C9057d0E80AA5649EE546f27a22050C",
+    "proxyAdmin": "0x8C255AA4D6DA3F520be6D0c700cC1B560427BA15",
+    "deployBlock": 26566671
+  },
+  "auctionHouse": {
+    "address": "0xDd5E5766c65b6446e5C58c617E53a6e9906682D4",
+    "points": "0x2Acc83930eAcbb91dE7cfB0DaBaac5Faf02450A6",
+    "deployBlock": 26566673
+  },
+  "deployedAt": "2026-12-05T21:31:14.542Z"
+}
