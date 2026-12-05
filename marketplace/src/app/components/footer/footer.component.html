@@ -10,7 +10,9 @@
 
   <p class="links">
     Version: {{ version }}<br />
-    Marketplace: <a [href]="explorerUrl + '/address/' + marketAddress" target="_blank"><app-address [address]="marketAddress" /></a><br />
+    @if (marketAddress) {
+      Marketplace: <a [href]="explorerUrl + '/address/' + marketAddress" target="_blank"><app-address [address]="marketAddress" /></a><br />
+    }
 
     @if (auctionHouseAddress) {
       Auction House: <a [href]="explorerUrl + '/address/' + auctionHouseAddress" target="_blank"><app-address [address]="auctionHouseAddress" /></a><br />

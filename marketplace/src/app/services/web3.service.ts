@@ -62,6 +62,9 @@ const pointsAddress = environment.pointsAddress;
 const bridgeAddressL2 = environment.bridgeAddressL2;
 const auctionHouseAddress = environment.auctionHouseAddress;
 
+/** Set in this build's environment: not blank, not the zero address */
+const isConfiguredAddress = (address: string) => !!address && !/^0x0{40}$/i.test(address);
+
 const projectId = '75afbc114c2285cb55ce9619befb0ea9';
 const appUrl = window.location.origin;
 
@@ -321,14 +324,35 @@ export class Web3Service {
    * @throws Error if token is already in escrow
    */
   async sendEthscriptionToContract(tokenId: string): Promise<string | undefined> {
+    await this.ensureDeployed(marketAddress, 'The market');
     const escrowed = await this.isInEscrow(tokenId);
     if (escrowed) throw new Error('Item already in escrow');
     return await this.transferHash(tokenId, marketAddress as `0x${string}`);
   }
 
+  /** Whether this build has a market to talk to. */
+  get hasMarket(): boolean {
+    return isConfiguredAddress(marketAddress);
+  }
+
   /** Whether this build has an auction house to talk to. */
   get hasAuctionHouse(): boolean {
-    return !!auctionHouseAddress && !/^0x0{40}$/i.test(auctionHouseAddress);
+    return isConfiguredAddress(auctionHouseAddress);
+  }
+
+  /**
+   * Deposits are plain transfers, which no contract call checks, so before sending an item to the
+   * market or auction house make sure there's a contract at that address on this build's chain.
+   * Sent anywhere else, the item would be gone.
+   */
+  private async ensureDeployed(address: string, name: string): Promise<void> {
+    if (!isConfiguredAddress(address)) throw new Error(`${name} is not available`);
+    const code = await getCode(this.l1Client, { address: address as `0x${string}` })
+      .catch(() => { throw new Error(`Couldn't check ${name.toLowerCase()} contract, please try again`); });
+    // A smart account (EIP-7702) has code too, but it's a wallet, not our contract
+    if (!code || code === '0x' || code.toLowerCase().startsWith('0xef0100')) {
+      throw new Error(`${name} is not available`);
+    }
   }
 
   /**
@@ -347,7 +371,7 @@ export class Web3Service {
     timeBuffer: number,
     reservePrice: bigint,
   ): Promise<string | undefined> {
-    if (!this.hasAuctionHouse) throw new Error('Auctions are not available');
+    await this.ensureDeployed(auctionHouseAddress, 'The auction house');
 
     const sig = keccak256(stringToBytes('DEPOSIT_AND_AUCTION_SIGNATURE'));
     const words = [duration, minBidIncrementPercentage, timeBuffer, reservePrice]
@@ -763,6 +787,7 @@ export class Web3Service {
     toAddress: string = zeroAddress,
     // revShare = 0
   ): Promise<string | undefined> {
+    await this.ensureDeployed(marketAddress, 'The market');
     const weiValue = this.ethToWei(value);
 
     const sig = keccak256(stringToBytes('DEPOSIT_AND_LIST_SIGNATURE'));

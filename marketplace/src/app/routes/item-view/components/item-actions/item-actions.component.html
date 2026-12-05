@@ -43,9 +43,11 @@
 
       <!-- Sell (Ownership actions) -->
       @if (
-        ((item.owner | lowercase) === (escrowAddress | lowercase) &&
-        (item.prevOwner | lowercase) === (address | lowercase)) ||
-        (item.owner | lowercase) === (address | lowercase) ||
+        (web3Svc.hasMarket && (
+          ((item.owner | lowercase) === (escrowAddress | lowercase) &&
+          (item.prevOwner | lowercase) === (address | lowercase)) ||
+          (item.owner | lowercase) === (address | lowercase)
+        )) ||
         (item.nft && item.nft.owner === address)
       ) {
         <button class="sell" (click)="sellAction()" [class.active]="actionsState().sell">
@@ -60,7 +62,7 @@
       }
 
       <!-- Escrow actions (Send) -->
-      @if (!item.isEscrowed && (item.owner | lowercase) === (address | lowercase)) {
+      @if (web3Svc.hasMarket && !item.isEscrowed && (item.owner | lowercase) === (address | lowercase)) {
         <button class="send-to-escrow" (click)="escrowAction()" [class.active]="actionsState().escrow">
           <span>Send to escrow</span>
           <ng-container *ngTemplateOutlet="pending; context:{ $implicit: 'sendToEscrow' }" />
@@ -72,7 +74,7 @@
       }
 
       <!-- Escrow actions (Withdraw) -->
-      @if (item.isEscrowed && (item.prevOwner | lowercase) === (address | lowercase)) {
+      @if (web3Svc.hasMarket && item.isEscrowed && (item.prevOwner | lowercase) === (address | lowercase)) {
         <button class="withdraw" (click)="withdrawHash()">
           <span>Withdraw from escrow</span>
           <ng-container *ngTemplateOutlet="pending; context:{ $implicit: 'withdrawHash' }" />
