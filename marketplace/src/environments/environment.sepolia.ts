@@ -14,13 +14,13 @@ export const environment: Environment = {
 
   magmaRpcHttpProvider: 'https://turbo.magma-rpc.com',
 
-  pointsAddress: '0x2a953aa14e986b0595a0c5201dd267391bf7d39d'.toLowerCase(),
+  pointsAddress: '0x2Acc83930eAcbb91dE7cfB0DaBaac5Faf02450A6'.toLowerCase(),
   donationsAddress: '0x26e8fd77346b4b006c5df61f9706581933560f12'.toLowerCase(),
-  marketAddress: '0x3dfbc8c62d3ce0059bdaf21787ec24d5d116fe1e'.toLowerCase(),
+  marketAddress: '0x7D5897f180fB74Fb47FaBf654FE369D2B71bbdBe'.toLowerCase(),
   marketAddressL2: '0x005918E10Ed039807a62c564C72D527BaB15c987'.toLowerCase(),
   bridgeAddress: '0x1565f60D2469F18bBCc96B2C29220412F2Fe98Bd'.toLowerCase(),
   bridgeAddressL2: '0x2A953aA14e986b0595A0c5201dD267391BF7d39d'.toLowerCase(),
-  auctionHouseAddress: '0x3A50E6D0F8d1c68cD2DD1510a982323805272d48'.toLowerCase(),
+  auctionHouseAddress: '0x44cC3271a8442AFE5a3fa05ed77767B4B31577DC'.toLowerCase(),
 
   relayUrl: 'https://relay-sepolia.mingomart.nakamingos.io',
   staticUrl: 'https://oafirqjkcmgmjononxiy.supabase.co/storage/v1/object/public',
