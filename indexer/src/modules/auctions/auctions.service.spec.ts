@@ -23,18 +23,24 @@ type Item = { hashId: string; owner: string; prevOwner: string | null };
 /** In-memory stand-in for the bits of StorageService the auction handler uses. */
 class FakeStorage {
   items = new Map<string, Item>();
-  auctions = new Map<number, any>();
+  /** Keyed by auction house and number, like the table */
+  auctions = new Map<string, any>();
   bids = new Map<string, any>();
+
+  private key(auctionHouse: string, auctionId: number | bigint) {
+    return `${auctionHouse.toLowerCase()}:${Number(auctionId)}`;
+  }
 
   async checkEthscriptionExistsByHashId(hashId: string) {
     return this.items.get(hashId) ?? null;
   }
 
   async createAuction(args: any, createdAt: Date) {
-    const auctionId = Number(args.auctionId);
-    if (this.auctions.has(auctionId)) return; // ignoreDuplicates
-    this.auctions.set(auctionId, {
-      auctionId,
+    const key = this.key(args.auctionHouse, args.auctionId);
+    if (this.auctions.has(key)) return; // ignoreDuplicates
+    this.auctions.set(key, {
+      auctionHouse: args.auctionHouse.toLowerCase(),
+      auctionId: Number(args.auctionId),
       createdAt,
       hashId: args.hashId,
       prevOwner: args.owner,
@@ -51,24 +57,28 @@ class FakeStorage {
   }
 
   async addAuctionBid(args: any) {
-    if (!this.auctions.has(args.auctionId)) throw new Error('auctionBids_auctionId_fkey');
+    if (!this.auctions.has(this.key(args.auctionHouse, args.auctionId))) throw new Error('auctionBids_auction_fkey');
     if (this.bids.has(args.txId)) return; // ignoreDuplicates
     this.bids.set(args.txId, { ...args, value: args.value.toString() });
   }
 
-  async updateAuction(auctionId: number, changes: any) {
-    const auction = this.auctions.get(auctionId);
+  async updateAuction(auctionHouse: string, auctionId: number, changes: any) {
+    const auction = this.auctions.get(this.key(auctionHouse, auctionId));
     if (auction) Object.assign(auction, changes);
   }
 
-  async getAuctionById(auctionId: number) {
-    return this.auctions.get(auctionId) ?? null;
+  async getAuctionById(auctionHouse: string, auctionId: number) {
+    return this.auctions.get(this.key(auctionHouse, auctionId)) ?? null;
+  }
+
+  /** A saved auction, by number, of the tests' auction house unless another is given */
+  auction(auctionId: number, auctionHouse = AUCTION_HOUSE) {
+    return this.auctions.get(this.key(auctionHouse, auctionId));
   }
 }
 
-function setup() {
-  const storage = new FakeStorage();
-  const config = { contracts: { auctionHouse: { l1: AUCTION_HOUSE } } };
+function setup(storage = new FakeStorage(), auctionHouse = AUCTION_HOUSE) {
+  const config = { contracts: { auctionHouse: { l1: auctionHouse } } };
   const service = new AuctionsService(config as any, storage as any);
 
   /** Sends one decoded event, as if from a transaction sent by `from` in a given log. */
@@ -116,7 +126,7 @@ describe('AuctionsService', () => {
         type: 'AuctionCreated', venue: 'mingomart-auction', hashId: HASH,
         from: SELLER, to: zeroAddress, value: String(BigInt(1e17)),
       });
-      expect(storage.auctions.get(1)).toMatchObject({
+      expect(storage.auction(1)).toMatchObject({
         hashId: HASH, prevOwner: SELLER, amount: '0', settled: false,
         duration: 86400, minBidIncrementPercentage: 10, timeBuffer: 900, reservePrice: String(BigInt(1e17)),
         endTime: new Date(Number(START + DAY) * 1000),
@@ -167,7 +177,7 @@ describe('AuctionsService', () => {
 
       await start();
 
-      expect(storage.auctions.get(1)).toMatchObject({ amount: String(BigInt(2e17)), bidder: BIDDER });
+      expect(storage.auction(1)).toMatchObject({ amount: String(BigInt(2e17)), bidder: BIDDER });
     });
   });
 
@@ -189,7 +199,7 @@ describe('AuctionsService', () => {
       }, BIDDER);
 
       expect(event).toBeUndefined();
-      expect(storage.auctions.get(1).amount).toBe('0');
+      expect(storage.auction(1).amount).toBe('0');
     });
 
     it('ignores extensions and settlements of fake auctions', async () => {
@@ -211,7 +221,7 @@ describe('AuctionsService', () => {
 
       expect(first).toMatchObject({ type: 'AuctionBid', from: BIDDER, to: SELLER, value: String(BigInt(2e17)) });
       expect(storage.bids.size).toBe(2);
-      expect(storage.auctions.get(1)).toMatchObject({ amount: String(BigInt(3e17)), bidder: BIDDER_2 });
+      expect(storage.auction(1)).toMatchObject({ amount: String(BigInt(3e17)), bidder: BIDDER_2 });
     });
 
     it('does not save a bid twice or lower the top bid when an old block is processed again', async () => {
@@ -223,7 +233,7 @@ describe('AuctionsService', () => {
       await bid(BIDDER, BigInt(2e17));
 
       expect(storage.bids.size).toBe(2);
-      expect(storage.auctions.get(1)).toMatchObject({ amount: String(BigInt(3e17)), bidder: BIDDER_2 });
+      expect(storage.auction(1)).toMatchObject({ amount: String(BigInt(3e17)), bidder: BIDDER_2 });
     });
 
     it('stores whether a bid extended the auction, and moves the end time later only', async () => {
@@ -237,7 +247,7 @@ describe('AuctionsService', () => {
 
       expect(extension).toBeUndefined();
       expect([...storage.bids.values()][0].extended).toBe(true);
-      expect(storage.auctions.get(1).endTime).toEqual(new Date(Number(later) * 1000));
+      expect(storage.auction(1).endTime).toEqual(new Date(Number(later) * 1000));
     });
   });
 
@@ -255,7 +265,7 @@ describe('AuctionsService', () => {
       expect(event).toMatchObject({
         type: 'HashBought', venue: 'mingomart-auction', from: SELLER, to: BIDDER, value: String(BigInt(2e17)),
       });
-      expect(storage.auctions.get(1)).toMatchObject({ settled: true, bidder: BIDDER, amount: String(BigInt(2e17)) });
+      expect(storage.auction(1)).toMatchObject({ settled: true, bidder: BIDDER, amount: String(BigInt(2e17)) });
     });
 
     it('records an auction with no bids as the item going back to the seller', async () => {
@@ -267,18 +277,18 @@ describe('AuctionsService', () => {
       }, SELLER);
 
       expect(event).toMatchObject({ type: 'AuctionSettled', from: SELLER, to: SELLER, value: '0' });
-      expect(storage.auctions.get(1).settled).toBe(true);
+      expect(storage.auction(1).settled).toBe(true);
     });
 
     it('settles only the auction in the event', async () => {
       const { storage, start, emit } = withDeposit();
       await start(1);
-      storage.auctions.get(1).settled = true;
+      storage.auction(1).settled = true;
       await start(2);
 
       await emit('AuctionSettled', { auctionId: BigInt(1), owner: SELLER, winner: zeroAddress, amount: BigInt(0) }, SELLER);
 
-      expect(storage.auctions.get(2).settled).toBe(false);
+      expect(storage.auction(2).settled).toBe(false);
     });
 
     it('ignores a settlement that names another seller', async () => {
@@ -290,7 +300,7 @@ describe('AuctionsService', () => {
       }, ATTACKER);
 
       expect(event).toBeUndefined();
-      expect(storage.auctions.get(1).settled).toBe(false);
+      expect(storage.auction(1).settled).toBe(false);
     });
   });
 
@@ -329,9 +339,33 @@ describe('AuctionsService', () => {
       expect(created.map((e) => e.type)).toEqual(['AuctionCreated']);
       expect(bid.map((e) => e.type)).toEqual(['AuctionBid']);
       expect(settled).toMatchObject([{ type: 'HashBought', from: SELLER, to: BIDDER, value: '5' }]);
-      expect(storage.auctions.get(1)).toMatchObject({
+      expect(storage.auction(1)).toMatchObject({
         settled: true, endTime: new Date(Number(START + DAY + BigInt(900)) * 1000),
       });
+    });
+  });
+
+  describe('after a new auction house is deployed', () => {
+    it('keeps each auction house\'s auctions apart, though both number them from 1', async () => {
+      const NEW_HOUSE = '0x00000000000000000000000000000000000000cd';
+      const old = withDeposit();
+      await old.start(1);
+      await old.bid(BIDDER, BigInt(2e17));
+
+      // The seller moves the item to the new auction house, which starts again from auction 1
+      const next = setup(old.storage, NEW_HOUSE);
+      old.storage.items.set(HASH, { hashId: HASH, owner: NEW_HOUSE, prevOwner: SELLER });
+      const created = await next.start(1);
+      await next.bid(BIDDER_2, BigInt(3e17));
+
+      expect(created).toMatchObject({ type: 'AuctionCreated' });
+      expect(old.storage.auctions.size).toBe(2);
+      expect(old.storage.auction(1)).toMatchObject({ amount: String(BigInt(2e17)), bidder: BIDDER });
+      expect(old.storage.auction(1, NEW_HOUSE)).toMatchObject({ amount: String(BigInt(3e17)), bidder: BIDDER_2 });
+      expect([...old.storage.bids.values()].map((b) => [b.auctionHouse, b.bidder])).toEqual([
+        [AUCTION_HOUSE, BIDDER],
+        [NEW_HOUSE, BIDDER_2],
+      ]);
     });
   });
 });

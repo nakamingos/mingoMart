@@ -75,6 +75,8 @@ export interface Bid {
 }
 
 export interface Auction {
+  /** The auction house running it, lowercase. Each auction house numbers its auctions from 1. */
+  auctionHouse: string;
   auctionId: bigint;
   createdAt: Date;
   hashId: string;
@@ -98,6 +100,7 @@ export interface AuctionBid {
   /** The bid's log, from getLogEventId */
   txId: string | null;
   createdAt: Date;
+  auctionHouse: string;
   auctionId: bigint;
   fromAddress: string;
   amount: string;

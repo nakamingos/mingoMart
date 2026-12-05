@@ -998,10 +998,12 @@ export class StorageService {
 
   /**
    * Saves a new auction. Processing the block again leaves the saved auction (and any bids or
-   * settlement since) as it is.
+   * settlement since) as it is. An auction is identified by its auction house and its number:
+   * each auction house numbers its own auctions from 1.
    */
   async createAuction(
     args: {
+      auctionHouse: string;
       auctionId: bigint;
       hashId: string;
       owner: string;
@@ -1017,6 +1019,7 @@ export class StorageService {
     const { error } = await this.supabase
       .from('auctions' + this.suffix)
       .upsert({
+        auctionHouse: args.auctionHouse.toLowerCase(),
         auctionId: Number(args.auctionId),
         createdAt,
         hashId: args.hashId.toLowerCase(),
@@ -1030,7 +1033,7 @@ export class StorageService {
         minBidIncrementPercentage: Number(args.minBidIncrementPercentage),
         timeBuffer: Number(args.timeBuffer),
         reservePrice: args.reservePrice.toString(),
-      }, { onConflict: 'auctionId', ignoreDuplicates: true });
+      }, { onConflict: 'auctionHouse,auctionId', ignoreDuplicates: true });
 
     if (error) throw error;
     Logger.log('Auction created', args.hashId);
@@ -1039,6 +1042,7 @@ export class StorageService {
   /** Saves a bid. A bid that is already saved (same log) is left alone. */
   async addAuctionBid(args: {
     txId: string;
+    auctionHouse: string;
     auctionId: number;
     bidder: string;
     value: bigint;
@@ -1050,6 +1054,7 @@ export class StorageService {
       .from('auctionBids' + this.suffix)
       .upsert({
         txId: args.txId,
+        auctionHouse: args.auctionHouse.toLowerCase(),
         auctionId: args.auctionId,
         createdAt: args.createdAt,
         fromAddress: args.bidder.toLowerCase(),
@@ -1064,22 +1069,25 @@ export class StorageService {
 
   /** Updates a saved auction. */
   async updateAuction(
+    auctionHouse: string,
     auctionId: number,
     changes: Partial<Pick<db.Auction, 'amount' | 'bidder' | 'endTime' | 'settled'>>
   ): Promise<void> {
     const { error } = await this.supabase
       .from('auctions' + this.suffix)
       .update(changes)
+      .eq('auctionHouse', auctionHouse.toLowerCase())
       .eq('auctionId', auctionId);
 
     if (error) throw error;
   }
 
-  /** A saved auction, or null if there is none with this ID. */
-  async getAuctionById(auctionId: number): Promise<db.Auction | null> {
+  /** A saved auction, or null if this auction house has none with this ID. */
+  async getAuctionById(auctionHouse: string, auctionId: number): Promise<db.Auction | null> {
     const { data, error }: db.AuctionResponse = await this.supabase
       .from('auctions' + this.suffix)
       .select('*')
+      .eq('auctionHouse', auctionHouse.toLowerCase())
       .eq('auctionId', auctionId)
       .limit(1);
 

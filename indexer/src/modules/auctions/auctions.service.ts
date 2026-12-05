@@ -111,6 +111,7 @@ export class AuctionsService {
       }
 
       await this.storageSvc.createAuction({
+        auctionHouse: this.auctionHouse,
         auctionId: args.auctionId,
         hashId,
         owner: seller,
@@ -140,6 +141,7 @@ export class AuctionsService {
 
       await this.storageSvc.addAuctionBid({
         txId: baseEvent.txId,
+        auctionHouse: this.auctionHouse,
         auctionId: Number(auction.auctionId),
         bidder,
         value,
@@ -150,7 +152,7 @@ export class AuctionsService {
 
       // Bids only go up, so a bid lower than the saved one is an old block being processed again
       if (value > BigInt(auction.amount || 0)) {
-        await this.storageSvc.updateAuction(Number(auction.auctionId), {
+        await this.storageSvc.updateAuction(this.auctionHouse, Number(auction.auctionId), {
           amount: value.toString(),
           bidder,
         });
@@ -168,7 +170,7 @@ export class AuctionsService {
     if (eventName === 'AuctionExtended') {
       const endTime = toDate(args.endTime);
       if (!auction.endTime || endTime > new Date(auction.endTime)) {
-        await this.storageSvc.updateAuction(Number(auction.auctionId), { endTime });
+        await this.storageSvc.updateAuction(this.auctionHouse, Number(auction.auctionId), { endTime });
       }
       // Shown as part of the bid that caused it, so no event of its own
       return;
@@ -185,7 +187,7 @@ export class AuctionsService {
       const amount = args.amount as bigint;
       const sold = winner !== zeroAddress;
 
-      await this.storageSvc.updateAuction(Number(auction.auctionId), {
+      await this.storageSvc.updateAuction(this.auctionHouse, Number(auction.auctionId), {
         settled: true,
         amount: amount.toString(),
         bidder: winner,
@@ -220,7 +222,7 @@ export class AuctionsService {
   private async getSavedAuction(auctionId: bigint, hashId: string, eventName: string): Promise<Auction | null> {
     if (auctionId === undefined || auctionId === null) return null;
 
-    const auction = await this.storageSvc.getAuctionById(Number(auctionId));
+    const auction = await this.storageSvc.getAuctionById(this.auctionHouse, Number(auctionId));
     if (!auction || auction.hashId?.toLowerCase() !== hashId) {
       Logger.debug(`Ignoring ${eventName} for unknown auction ${auctionId}`, hashId);
       return null;
