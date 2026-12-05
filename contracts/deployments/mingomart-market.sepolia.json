@@ -1,0 +1,30 @@
+{
+  "network": "sepolia",
+  "chainId": 11155111,
+  "deployedAt": "2026-12-03T19:30:02.239Z",
+  "deployer": "0xbd8c606994fAc56677A19Af195676224a165e2Fa",
+  "owner": "0xf4249A4a9A105d604778c3D2181A90fAcB9c7783",
+  "contractVersion": 1,
+  "market": {
+    "proxy": "0x7D5897f180fB74Fb47FaBf654FE369D2B71bbdBe",
+    "implementation": "0xC94206f54C9057d0E80AA5649EE546f27a22050C",
+    "proxyAdmin": "0x8C255AA4D6DA3F520be6D0c700cC1B560427BA15",
+    "deployBlock": 12264893
+  },
+  "auctionHouse": {
+    "address": "0x44cC3271a8442AFE5a3fa05ed77767B4B31577DC",
+    "deployBlock": 12274755,
+    "deployedAt": "2026-12-05T08:03:36.000Z",
+    "owner": "0xf4249A4a9A105d604778c3D2181A90fAcB9c7783"
+  },
+  "points": {
+    "address": "0x2Acc83930eAcbb91dE7cfB0DaBaac5Faf02450A6",
+    "deployedHere": true
+  },
+  "previousAuctionHouses": [
+    {
+      "address": "0xDd5E5766c65b6446e5C58c617E53a6e9906682D4",
+      "deployBlock": 12264894
+    }
+  ]
+}

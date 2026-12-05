@@ -515,11 +515,79 @@ describe("MingoMartAuctionHouse", function () {
       ).to.be.revertedWithCustomError(house, "OwnerCannotBid");
     });
 
-    it("doesn't let the top bidder outbid themselves", async function () {
-      await house.connect(bob).createBid(itemA, alice.address, { value: 100n });
-      await expect(
-        house.connect(bob).createBid(itemA, alice.address, { value: 200n })
-      ).to.be.revertedWithCustomError(house, "BidderCannotOutbidSelf");
+    describe("the top bidder raising their own bid", function () {
+      const first = ethers.parseEther("1");
+      const topUp = ethers.parseEther("0.1"); // exactly the 10% minimum raise
+      const total = first + topUp;
+
+      beforeEach(async function () {
+        await house.connect(bob).createBid(itemA, alice.address, { value: first });
+      });
+
+      it("adds what they send to their bid, without refunding anything", async function () {
+        const tx = house.connect(bob).createBid(itemA, alice.address, { value: topUp });
+
+        // The event reports the bid's total, like any other bid
+        await expect(tx).to.emit(house, "AuctionBid").withArgs(itemA, 1, bob.address, total, false);
+        await expect(tx).to.changeEtherBalances(ethers, [house, bob], [topUp, -topUp]);
+
+        const auction = await house.getAuction(alice.address, itemA);
+        expect(auction.amount).to.equal(total);
+        expect(auction.bidder).to.equal(bob.address);
+        expect(await house.pendingWithdrawals(bob.address)).to.equal(0);
+        expect(await ethers.provider.getBalance(houseAddress)).to.equal(total);
+      });
+
+      it("needs the same minimum raise as anyone else's bid", async function () {
+        await expect(
+          house.connect(bob).createBid(itemA, alice.address, { value: topUp - 1n })
+        ).to.be.revertedWithCustomError(house, "InsufficientBidAmount");
+        await expect(
+          house.connect(bob).createBid(itemA, alice.address, { value: 0 })
+        ).to.be.revertedWithCustomError(house, "InsufficientBidAmount");
+      });
+
+      it("can raise again, each time by the minimum over the new total", async function () {
+        await house.connect(bob).createBid(itemA, alice.address, { value: topUp });
+        const nextMinimum = total / 10n; // 10% of 1.1 ETH
+
+        await expect(
+          house.connect(bob).createBid(itemA, alice.address, { value: nextMinimum - 1n })
+        ).to.be.revertedWithCustomError(house, "InsufficientBidAmount");
+        await house.connect(bob).createBid(itemA, alice.address, { value: nextMinimum });
+
+        expect((await house.getAuction(alice.address, itemA)).amount).to.equal(total + nextMinimum);
+      });
+
+      it("extends the auction like any bid when it lands within the time buffer", async function () {
+        const auction = await house.getAuction(alice.address, itemA);
+        await mineAt(auction.endTime - 60n);
+
+        const tx = await house.connect(bob).createBid(itemA, alice.address, { value: topUp });
+        const newEnd = (await blockTimestampOf(tx)) + DEFAULT_TIME_BUFFER;
+
+        await expect(tx).to.emit(house, "AuctionBid").withArgs(itemA, 1, bob.address, total, true);
+        await expect(tx).to.emit(house, "AuctionExtended").withArgs(itemA, 1, newEnd);
+        expect((await house.getAuction(alice.address, itemA)).endTime).to.equal(newEnd);
+      });
+
+      it("is refunded in full, top-up included, when someone outbids it", async function () {
+        await house.connect(bob).createBid(itemA, alice.address, { value: topUp });
+        const outbid = total + total / 10n;
+
+        const tx = house.connect(charlie).createBid(itemA, alice.address, { value: outbid });
+        await expect(tx).to.changeEtherBalances(ethers, [house, bob, charlie], [outbid - total, total, -outbid]);
+        expect((await house.getAuction(alice.address, itemA)).bidder).to.equal(charlie.address);
+      });
+
+      it("pays the seller the whole topped-up bid when it wins", async function () {
+        await house.connect(bob).createBid(itemA, alice.address, { value: topUp });
+        await endAuction(alice.address, itemA);
+
+        const tx = house.settleAuction(itemA, alice.address);
+        await expect(tx).to.emit(house, "AuctionSettled").withArgs(itemA, 1, alice.address, bob.address, total);
+        await expect(tx).to.changeEtherBalances(ethers, [house, alice], [-total, total]);
+      });
     });
 
     it("rejects bids on auctions that don't exist, including the wrong seller", async function () {

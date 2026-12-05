@@ -70,8 +70,15 @@ async function expectInitializeReverts(label: string, call: () => Promise<unknow
   throw new Error(`${label}: initialize() did NOT revert — contract can be (re)initialised!`);
 }
 
-function check(condition: boolean, message: string) {
-  if (!condition) throw new Error(`Check failed: ${message}`);
+/** On live networks the RPC can answer from a node a block behind, so a check is retried before it fails. */
+let checkAttempts = 1;
+
+async function check(condition: () => Promise<boolean>, message: string) {
+  for (let attempt = 1; ; attempt++) {
+    if (await condition()) break;
+    if (attempt >= checkAttempts) throw new Error(`Check failed: ${message}`);
+    await delay(5_000);
+  }
   console.log(`  ✓ ${message}`);
 }
 
@@ -84,6 +91,7 @@ async function main() {
   const startBlock = await ethers.provider.getBlockNumber();
   // Not by name alone: a `localhost` node on another chain ID (e.g. a mainnet RPC) is not local
   const isLocal = isInMemory || (network === 'localhost' && chainId === LOCAL_CHAIN_ID);
+  checkAttempts = isLocal ? 1 : 6;
 
   const existingPoints = envAddress('POINTS_ADDRESS');
   const newOwner = envAddress('NEW_OWNER');
@@ -131,7 +139,10 @@ async function main() {
   const proxy = await Proxy.deploy(implementationAddress, version, pointsAddress);
   await proxy.waitForDeployment();
   const marketAddress = await proxy.getAddress();
-  const deployReceipt = await proxy.deploymentTransaction()!.wait();
+  // Two confirmations on live networks, so every node behind the RPC knows the contract before we
+  // call it (a node that doesn't estimates gas as if for an empty address, and the call runs out of gas)
+  const confirmations = isLocal ? 1 : 2;
+  const deployReceipt = await proxy.deploymentTransaction()!.wait(confirmations);
   const market = Market.attach(marketAddress) as MingoMartMarket;
   const proxyAdminAddress = await upgrades.erc1967.getAdminAddress(marketAddress);
 
@@ -146,7 +157,7 @@ async function main() {
   const auctionHouse = (await AuctionHouse.deploy(pointsAddress)) as MingoMartAuctionHouse;
   await auctionHouse.waitForDeployment();
   const auctionHouseAddress = await auctionHouse.getAddress();
-  const auctionReceipt = await auctionHouse.deploymentTransaction()!.wait();
+  const auctionReceipt = await auctionHouse.deploymentTransaction()!.wait(confirmations);
   console.log(`Auction house deployed:   ${auctionHouseAddress}`);
 
   // 4. Points roles ------------------------------------------------------------------------------
@@ -184,29 +195,29 @@ async function main() {
   // 6. Checks ------------------------------------------------------------------------------------
   console.log('\nChecks:');
   const expectedOwner = newOwner ?? deployer.address;
-  check(
+  await check(async () =>
     (await upgrades.erc1967.getImplementationAddress(marketAddress)) === implementationAddress,
     'proxy points at the deployed implementation'
   );
-  check((await market.owner()) === expectedOwner, `market owner is ${expectedOwner}`);
-  check((await proxyAdmin.owner()) === expectedOwner, `ProxyAdmin (upgrade rights) owner is ${expectedOwner}`);
-  check((await market.contractVersion()) === version, `contractVersion is ${version}`);
-  check((await market.pointsAddress()) === pointsAddress, 'market points address is set');
-  check((await market.marketplaceFeeBps()) === BigInt(0), 'marketplace fee starts at 0 bps');
-  check(!(await market.paused()), 'market is not paused');
-  if (canGrant) check(await points.hasRole(MANAGER_ROLE, marketAddress), 'market proxy holds POINTS_MANAGER_ROLE');
-  check((await auctionHouse.owner()) === expectedOwner, `auction house owner is ${expectedOwner}`);
-  check((await auctionHouse.pointsAddress()) === pointsAddress, 'auction house points address is set');
-  check((await auctionHouse.marketplaceFeeBps()) === BigInt(0), 'auction house fee starts at 0 bps');
-  check(!(await auctionHouse.paused()), 'auction house is not paused');
+  await check(async () => (await market.owner()) === expectedOwner, `market owner is ${expectedOwner}`);
+  await check(async () => (await proxyAdmin.owner()) === expectedOwner, `ProxyAdmin (upgrade rights) owner is ${expectedOwner}`);
+  await check(async () => (await market.contractVersion()) === version, `contractVersion is ${version}`);
+  await check(async () => (await market.pointsAddress()) === pointsAddress, 'market points address is set');
+  await check(async () => (await market.marketplaceFeeBps()) === BigInt(0), 'marketplace fee starts at 0 bps');
+  await check(async () => !(await market.paused()), 'market is not paused');
+  if (canGrant) await check(async () => await points.hasRole(MANAGER_ROLE, marketAddress), 'market proxy holds POINTS_MANAGER_ROLE');
+  await check(async () => (await auctionHouse.owner()) === expectedOwner, `auction house owner is ${expectedOwner}`);
+  await check(async () => (await auctionHouse.pointsAddress()) === pointsAddress, 'auction house points address is set');
+  await check(async () => (await auctionHouse.marketplaceFeeBps()) === BigInt(0), 'auction house fee starts at 0 bps');
+  await check(async () => !(await auctionHouse.paused()), 'auction house is not paused');
   if (canGrant) {
-    check(await points.hasRole(MANAGER_ROLE, auctionHouseAddress), 'auction house holds POINTS_MANAGER_ROLE');
+    await check(async () => await points.hasRole(MANAGER_ROLE, auctionHouseAddress), 'auction house holds POINTS_MANAGER_ROLE');
   }
   if (deployedPoints) {
-    check(await points.hasRole(ADMIN_ROLE, expectedOwner), `Points admin is ${expectedOwner}`);
+    await check(async () => await points.hasRole(ADMIN_ROLE, expectedOwner), `Points admin is ${expectedOwner}`);
     if (newOwner) {
-      check(!(await points.hasRole(ADMIN_ROLE, deployer.address)), 'deployer no longer a Points admin');
-      check(!(await points.hasRole(MANAGER_ROLE, deployer.address)), 'deployer no longer a Points manager');
+      await check(async () => !(await points.hasRole(ADMIN_ROLE, deployer.address)), 'deployer no longer a Points admin');
+      await check(async () => !(await points.hasRole(MANAGER_ROLE, deployer.address)), 'deployer no longer a Points manager');
     }
   }
   // Throws if the proxy isn't registered in the manifest or the layout check can't run.

@@ -48,7 +48,6 @@ contract MingoMartAuctionHouse is
     error InvalidDataLength();
     error InsufficientBidAmount();
     error OwnerCannotBid();
-    error BidderCannotOutbidSelf();
     error FailedToPayAuctionWinner();
     error NoPendingWithdrawals();
     error FailedToSendEther();
@@ -226,7 +225,10 @@ contract MingoMartAuctionHouse is
 
     /**
      * @notice Create a bid for an ethscription, with a given amount.
-     * @dev This contract only accepts payment in ETH.
+     * @dev This contract only accepts payment in ETH. The highest bidder can raise their own bid by
+     * sending just the difference: their new bid is their current one plus msg.value, and it must
+     * beat the current one by the same minimum raise as anyone else's. The AuctionBid event always
+     * reports the bid's total.
      */
     function createBid(bytes32 hashId, address owner) external payable override nonReentrant whenNotPaused {
         IAuctionHouse.Auction storage _auction = auctions[owner][hashId];
@@ -244,26 +246,32 @@ contract MingoMartAuctionHouse is
             minimumBid = 1;
         }
 
-        if (msg.value < minimumBid) {
+        if (msg.sender == owner) revert OwnerCannotBid();
+
+        // The highest bidder topping up their own bid: their current bid stays in, so nothing is refunded
+        bool isTopUp = msg.sender == _auction.bidder;
+        uint256 bidAmount = isTopUp ? _auction.amount + msg.value : msg.value;
+
+        if (bidAmount < minimumBid) {
             revert InsufficientBidAmount();
         }
-        if (msg.sender == owner) revert OwnerCannotBid();
-        if (msg.sender == _auction.bidder) revert BidderCannotOutbidSelf();
 
-        address payable lastBidder = _auction.bidder;
-        uint256 lastBidAmount = _auction.amount;
+        if (!isTopUp) {
+            address payable lastBidder = _auction.bidder;
+            uint256 lastBidAmount = _auction.amount;
 
-        // Try to refund immediately, fallback to pending withdrawals if it fails
-        if (lastBidder != address(0)) {
-            bool refundSuccess = _safeTransferETH(lastBidder, lastBidAmount);
-            if (!refundSuccess) {
-                // If push refund fails, add to pending withdrawals
-                pendingWithdrawals[lastBidder] += lastBidAmount;
+            // Try to refund immediately, fallback to pending withdrawals if it fails
+            if (lastBidder != address(0)) {
+                bool refundSuccess = _safeTransferETH(lastBidder, lastBidAmount);
+                if (!refundSuccess) {
+                    // If push refund fails, add to pending withdrawals
+                    pendingWithdrawals[lastBidder] += lastBidAmount;
+                }
             }
         }
 
         // Update storage directly
-        _auction.amount = msg.value;
+        _auction.amount = bidAmount;
         _auction.bidder = payable(msg.sender);
 
         // Extend the auction if the bid was received within `timeBuffer` of the auction end time
@@ -276,7 +284,7 @@ contract MingoMartAuctionHouse is
             _auction.hashId,
             _auction.auctionId,
             msg.sender,
-            msg.value,
+            bidAmount,
             extended
         );
 
