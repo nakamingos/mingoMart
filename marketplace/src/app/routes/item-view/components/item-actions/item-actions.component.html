@@ -306,7 +306,7 @@
 
     <div class="form-actions">
       <button i18n type="reset" class="cancel" (click)="closeListing()">Cancel</button>
-      <button i18n type="submit" class="submit" (click)="submitListing()">Offer {{ item.singleName }}</button>
+      <button i18n type="submit" class="submit" (click)="submitListing()">Offer {{ item.collection?.singleName }}</button>
     </div>
 
     @if (!item.isEscrowed && !item.nft) {
@@ -338,7 +338,7 @@
   <div class="form-wrapper">
     <ng-container *ngTemplateOutlet="cooldown; context:{ $implicit: item }" />
 
-    <p i18n>Your {{ item.singleName }} must be held in escrow in order to be listed. <span class="small">While held in escrow, your item will not show in your wallet on other apps/marketplaces.</span></p>
+    <p i18n>Your {{ item.collection?.singleName }} must be held in escrow in order to be listed. <span class="small">While held in escrow, your item will not show in your wallet on other apps/marketplaces.</span></p>
 
     <ng-container *ngTemplateOutlet="smartAccountNotice" />
 
@@ -356,7 +356,7 @@
   <div class="form-wrapper">
     <ng-container *ngTemplateOutlet="cooldown; context:{ $implicit: item }" />
 
-    <p i18n>Bridge your {{ item.singleName }} to Magma L2 for faster and cheaper transacting. You can unlock and bridge your {{ item.singleName }} back at any time.</p>
+    <p i18n>Bridge your {{ item.collection?.singleName }} to Magma L2 for faster and cheaper transacting. You can unlock and bridge your {{ item.collection?.singleName }} back at any time.</p>
 
     <!-- <p><span class="small">You must own magma's native token in order to transact on the L2.</span> <a href="#">Click here to swap</a></p> -->
 
