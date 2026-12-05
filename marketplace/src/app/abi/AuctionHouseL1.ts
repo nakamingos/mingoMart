@@ -49,11 +49,6 @@ export const auctionHouseL1 = [
   },
   {
     "inputs": [],
-    "name": "BidderCannotOutbidSelf",
-    "type": "error"
-  },
-  {
-    "inputs": [],
     "name": "ContractPaused",
     "type": "error"
   },

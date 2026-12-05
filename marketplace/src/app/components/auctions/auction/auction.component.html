@@ -117,6 +117,14 @@
 
         @if (bidError(); as error) {
           <p class="bid-error">{{ error }}</p>
+        } @else if (isTopBidder(auction, walletAddress$ | async)) {
+          <!-- The contract adds what the top bidder sends to their bid, so they only pay the difference -->
+          <p class="bid-note">
+            You have the highest bid. To raise it, enter your new total.
+            @if (topUpEth(auction); as topUp) {
+              You'll add Ξ{{ topUp }}.
+            }
+          </p>
         }
       </div>
     }

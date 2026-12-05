@@ -52,6 +52,7 @@ export class NotificationPipe implements PipeTransform {
       withdrawFromVenue: 'Withdraw %singleName% from %venue%',
       delistOnVenue: 'Delist %singleName% on %venue%',
       claimVenueProceeds: 'Claim %venue% sale proceeds',
+      clearStaleDeposit: 'Clear an earlier deposit of %singleName% that didn\'t go through',
       batch: {
         sendToEscrow: 'Send <span class="highlight">%length%</span> items to Escrow',
         hashNoLongerForSale: 'Delist <span class="highlight">%length%</span> items',
@@ -108,6 +109,7 @@ export class NotificationPipe implements PipeTransform {
       withdrawFromVenue: 'escrow',
       delistOnVenue: 'sale',
       claimVenueProceeds: 'escrow',
+      clearStaleDeposit: 'escrow',
     },
   }
 

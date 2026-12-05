@@ -2,10 +2,11 @@ import { Inject, Injectable } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 
 import { Store } from '@ngrx/store';
+import { Actions, ofType } from '@ngrx/effects';
 
 import { createClient, RealtimeChannel, RealtimePostgresUpdatePayload, RealtimePostgresInsertPayload } from '@supabase/supabase-js'
 
-import { Observable, of, from, forkJoin, firstValueFrom, EMPTY, timer, merge, filter, share, catchError, debounceTime, expand, map, reduce, switchMap, tap, distinctUntilChanged, BehaviorSubject, defer, retry } from 'rxjs';
+import { Observable, of, from, forkJoin, firstValueFrom, EMPTY, timer, merge, filter, share, catchError, debounceTime, expand, map, reduce, switchMap, tap, distinctUntilChanged, BehaviorSubject, defer, retry, take } from 'rxjs';
 
 import { Web3Service } from '@/services/web3.service';
 import { AttributesService } from '@/services/attributes.service';
@@ -20,6 +21,7 @@ import { SortOption } from '@/models/sorts.model';
 
 import * as dataStateActions from '@/state/data/data-state.actions';
 import * as appStateActions from '@/state/app/app-state.actions';
+import { upsertNotification } from '@/state/notification/notification.actions';
 
 import { environment } from '@environments/environment';
 
@@ -45,6 +47,7 @@ export class DataService {
     private store: Store<GlobalState>,
     private http: HttpClient,
     private attributesSvc: AttributesService,
+    private actions$: Actions,
   ) {
 
     // Listen for blocks and set indexer block
@@ -183,10 +186,12 @@ export class DataService {
         const ethscription = item.ethscription;
         // 'escrow' is set when an escrow contract holds the item for this address; 'listing' is
         // that contract's venue's listing.
-        const escrowVenue = ethscription.escrow?.venue ?? null;
         const isEscrowed =
           ethscription.ethscription.owner === environment.marketAddress
           && ethscription.ethscription.prevOwner === address;
+        // Our auction house is an escrow contract too, but not another market
+        const isAuctioned = ethscription.escrow?.venue === 'mingomart-auction';
+        const escrowVenue = isAuctioned ? null : (ethscription.escrow?.venue ?? null);
         const venueListing = ethscription.listing ? ethscription.listing[0] : null;
         return {
           ...ethscription.ethscription,
@@ -194,6 +199,8 @@ export class DataService {
           externalListing: !isEscrowed && escrowVenue ? venueListing : null,
           escrowVenue: isEscrowed ? null : escrowVenue,
           bid: ethscription.bid ? ethscription.bid[0] : null,
+          auction: ethscription.auction ?? null,
+          isAuctioned,
           isEscrowed,
           isBridged:
             ethscription.ethscription.owner === environment.bridgeAddress
@@ -634,7 +641,16 @@ export class DataService {
           this.watchEventsByHashId(hashId).pipe(
             debounceTime(300),
             switchMap(() => fetch$)
-          )
+          ),
+          // After this wallet's own transaction on the item completes, re-fetch every 3 seconds for
+          // about 20 seconds while the indexer catches up, in case a realtime message was missed.
+          this.actions$.pipe(
+            ofType(upsertNotification),
+            filter(({ notification }) => notification.type === 'complete'
+              && (notification.hashId === hashId || !!notification.hashIds?.includes(hashId))),
+            switchMap(() => timer(1000, 3000).pipe(take(7))),
+            switchMap(() => fetch$),
+          ),
         ).pipe(
           // Update consensus subject whenever we get new data
           tap((item) => {
@@ -800,11 +816,13 @@ export class DataService {
   async checkConsensus(marketItems: MarketItem[]): Promise<MarketItem[]> {
     if (!marketItems.length) return [];
 
-    // Determine API base URL based on chain
-    const isSepolia = environment.chainId === 11155111;
-    const apiBaseUrl = isSepolia 
-      ? 'https://sepolia-api.ethscriptions.com/v2' 
-      : 'https://api.ethscriptions.com/v2';
+    // Ethscriptions no longer runs a Sepolia indexer, so there's nothing to check against there.
+    // Testnet only: mainnet always checks.
+    if (environment.chainId === 11155111) {
+      return marketItems.map((marketItem: MarketItem) => ({ ...marketItem, consensus: true }));
+    }
+
+    const apiBaseUrl = 'https://api.ethscriptions.com/v2';
 
     // Build query params with multiple transaction_hash parameters
     let params = new HttpParams().set('max_results', '100');
@@ -1090,7 +1108,9 @@ export class DataService {
 
     const channel$ = new Observable<void>((subscriber) => {
       const channel = this.openChannel(`auctionBids_changes__${auctionId}`)
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'auctionBids' + this.suffix, filter: `auctionId=eq.${auctionId}` }, (payload) => {
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'auctionBids' + this.suffix, filter: `auctionId=eq.${auctionId}` }, (payload: any) => {
+          // Realtime filters take one column, so other auction houses' auction with this number are skipped here
+          if (payload.new?.auctionHouse && payload.new.auctionHouse !== environment.auctionHouseAddress) return;
           subscriber.next();
         })
         .subscribe();
@@ -1117,9 +1137,11 @@ export class DataService {
   private fetchAuctionBids(auctionId: number): Observable<any[]> {
     if (!auctionId) return of([]);
 
+    // Each auction house numbers its auctions from 1, so a number only means something with its house
     const query = supabase
       .from('auctionBids' + this.suffix)
       .select('*')
+      .eq('auctionHouse', environment.auctionHouseAddress)
       .eq('auctionId', auctionId);
 
     return from(query).pipe(

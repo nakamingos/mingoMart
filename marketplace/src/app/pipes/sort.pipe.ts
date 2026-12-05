@@ -34,9 +34,9 @@ export class SortPipe implements PipeTransform {
       const isLowToHigh = sort === SortOption.PRICE_LOW;
 
       sorted = sorted.sort((a, b) =>
-        // Owned items held by other markets come first
-        (marketType === 'owned' ? Number(!!b.escrowVenue) - Number(!!a.escrowVenue) : 0)
-        || this.priceComparison(a, b, isLowToHigh)
+        marketType === 'owned'
+          ? this.ownedComparison(a, b, isLowToHigh)
+          : this.priceComparison(a, b, isLowToHigh)
       );
     }
 
@@ -92,6 +92,21 @@ export class SortPipe implements PipeTransform {
   private dateToNumber = (date: string | undefined): number => {
     if (!date) return 0;
     return new Date(date).getTime();
+  };
+
+  /**
+   * The Owned grid, by price: items held by other markets first (they need the owner to act), then
+   * live auctions ending soonest, then listings by price, then the rest by token ID.
+   */
+  private ownedComparison = (a: MarketItem, b: MarketItem, isLowToHigh: boolean) => {
+    const group = (item: MarketItem) => item.escrowVenue ? 0 : item.auction ? 1 : 2;
+    const groupDiff = group(a) - group(b);
+    if (groupDiff) return groupDiff;
+
+    if (a.auction && b.auction) {
+      return this.dateToNumber(a.auction.endTime ?? undefined) - this.dateToNumber(b.auction.endTime ?? undefined);
+    }
+    return this.priceComparison(a, b, isLowToHigh) || a.tokenId - b.tokenId;
   };
 
   /**

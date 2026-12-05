@@ -57,7 +57,7 @@
 
           @if (txn.type === 'error') {
             <span class="error">
-              {{ txn.detail.details || txn.detail.metaMessages?.["0"] || txn.detail.shortMessage || txn.detail.message || txn.detail }}
+              {{ errorMessage(txn.detail) }}
             </span>
           }
 

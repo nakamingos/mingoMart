@@ -105,16 +105,16 @@ button,
   }
 
   input {
-    color: rgba(var(--background), 1);
-    background-color: rgba(var(--background), .1);
+    // A dark, see-through box, like the comment box
+    color: rgba(var(--black), 1);
+    background-color: rgba(var(--black), .15);
 
     :host-context(body[data-theme="dark"]) & {
-      color: rgba(var(--black), 1);
       background-color: rgba(var(--black), .1);
     }
 
     &::placeholder {
-      color: rgba(var(--background), .3);
+      color: rgba(var(--black), .4);
 
       :host-context(body[data-theme="dark"]) & {
         color: rgba(var(--black), .3);
@@ -231,6 +231,41 @@ button,
 
     padding: 0 2rem 0 0;
     margin: 0;
+  }
+}
+
+.cooldown-wrapper.leftover-auction p {
+  max-width: none;
+  padding: 0 2rem;
+  text-align: center;
+  line-height: 1.5;
+
+  // One sentence per line (they can wrap on small screens)
+  span {
+    display: block;
+    white-space: nowrap;
+
+    @media (max-width: $mobile) {
+      white-space: normal;
+    }
+  }
+}
+
+.smart-account-notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 1rem;
+  margin: 0 0 1rem;
+
+  p {
+    margin: 0;
+    font-size: 1.3rem;
+  }
+
+  .help-button {
+    @include help-button(currentColor);
+    margin: 0;
+    width: 2.2rem;
   }
 }
 

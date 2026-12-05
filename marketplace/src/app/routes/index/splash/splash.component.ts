@@ -67,6 +67,10 @@ export class SplashComponent {
   auctionImage = input<string | null>();
   auctionImage$ = toObservable(this.auctionImage);
 
+  /** The auctioned item shown in the center, so double-clicking it opens it */
+  auctionHashId = input<string | null>();
+  auctionHashId$ = toObservable(this.auctionHashId);
+
   centerImage = signal<string | null | undefined>(null);
 
   /** The collection's own images and whose they are, without any mint or auction image. */
@@ -103,20 +107,23 @@ export class SplashComponent {
     this.baseImages$,
     this.mintImage$,
     this.auctionImage$,
+    this.auctionHashId$,
   ]).pipe(
-    switchMap(([collection, baseImages, mintImage, auctionImage]) => {
+    switchMap(([collection, baseImages, mintImage, auctionImage, auctionHashId]) => {
       return this.isMobile$.pipe(
         switchMap((isMobile) => {
 
           this.centerIndex.set(this.centerIndexFor(baseImages.length, isMobile));
-          this.centerImage.set((mintImage && collection?.isMinting) ? mintImage : auctionImage);
+          const showMint = !!mintImage && !!collection?.isMinting;
+          this.centerImage.set(showMint ? mintImage : auctionImage);
 
           if (this.centerImage()) {
             return from(this.handleCenterImage(
               this.centerImage()!,
               this.currentImages(),
               collection?.slug,
-              this.centerIndex()
+              this.centerIndex(),
+              showMint ? undefined : (auctionHashId ?? undefined),
             )).pipe(
               tap((updatedImages) => this.currentImages.set(updatedImages))
             );
@@ -166,13 +173,15 @@ export class SplashComponent {
    * @param images - The current images array
    * @param slug - The slug of the collection
    * @param centerIndex - The index of the center image
+   * @param hashId - The item the image shows, if any (an auction), so double-clicking opens it
    * @returns The updated images array
    */
   async handleCenterImage(
     image: string,
     images: SplashImage[],
     slug: string | undefined,
-    centerIndex: number
+    centerIndex: number,
+    hashId?: string,
   ): Promise<SplashImage[]> {
     if (!slug) return [...images];
 
@@ -183,7 +192,8 @@ export class SplashComponent {
     // Place new image at center
     newImages[centerIndex] = {
       src: image,
-      type: 'mint' as const
+      type: 'mint' as const,
+      hashId,
     };
 
     // Process any blob images that might need conversion

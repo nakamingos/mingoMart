@@ -3,7 +3,7 @@ import { Injectable } from '@angular/core';
 import { Store } from '@ngrx/store';
 import { Actions, createEffect, ofType } from '@ngrx/effects';
 
-import { EMPTY, catchError, delay, filter, from, map, of, switchMap, tap, withLatestFrom } from 'rxjs';
+import { catchError, delay, filter, from, map, mergeMap, of, switchMap, tap, withLatestFrom } from 'rxjs';
 
 import { Web3Service } from '@/services/web3.service';
 import { UtilService } from '@/services/util.service';
@@ -63,24 +63,30 @@ export class NotificationEffects {
         key,
         notifications.filter((txn: Notification) => txn.type === 'complete' || txn.type === 'event'),
         true
-      )).pipe(
-        switchMap(() => {
-          // If the notification is a complete or error, remove it after 5 seconds
-          if (action.notification.type === 'complete' || action.notification.type === 'error') {
-            return of(action).pipe(
-              delay(5000),
-              withLatestFrom(this.store.select(selectNotifHoverState)),
-              tap(([action, notifHoverState]) => {
-                if (!notifHoverState[action.notification.id]) {
-                  this.store.dispatch(removeNotification({ txId: action.notification.id }));
-                }
-              })
-            );
-          }
-          return EMPTY;
-        })
-      );
+      ));
     }),
+  ), { dispatch: false });
+
+  /**
+   * Removes a complete notification after 5 seconds, unless the mouse is over it. Errors stay until
+   * they're closed, so there's time to read them. mergeMap gives each notification its own timer:
+   * another notification updating meanwhile doesn't cancel it.
+   */
+  autoDismissComplete$ = createEffect(() => this.actions$.pipe(
+    ofType(upsertNotification),
+    filter((action) => action.notification.type === 'complete'),
+    mergeMap((action) => of(action).pipe(
+      delay(5000),
+      withLatestFrom(this.store.select(selectNotifHoverState), this.store.select(selectNotifications)),
+      tap(([action, notifHoverState, notifications]) => {
+        const { id, hash } = action.notification;
+        // The card may have been reused since (a new action on the same item): leave that alone
+        const current = notifications.find((txn: Notification) => txn.id === id);
+        if (current?.type !== 'complete' || current.hash !== hash) return;
+
+        if (!notifHoverState[id]) this.store.dispatch(removeNotification({ txId: id }));
+      }),
+    )),
   ), { dispatch: false });
 
   onBlockNumber$ = createEffect(() => this.actions$.pipe(

@@ -1,4 +1,4 @@
-import { Component, Inject, OnInit, signal, DOCUMENT, ChangeDetectionStrategy } from '@angular/core';
+import { Component, HostListener, Inject, OnInit, signal, DOCUMENT, ChangeDetectionStrategy } from '@angular/core';
 
 import { NavigationEnd, NavigationStart, Router, RouterModule } from '@angular/router';
 
@@ -54,6 +54,16 @@ export class AppComponent implements OnInit {
   private readonly targetSequence: string = '8008135';
 
   advancedMode$ = this.store.select(selectAdvancedMode);
+
+  /**
+   * Browsers change a focused number field (prices, bids, auction settings) when you scroll over it.
+   * Taking the focus off it leaves the value alone and lets the page scroll as usual.
+   */
+  @HostListener('document:wheel', ['$event'])
+  onWheel(event: WheelEvent): void {
+    const target = event.target as HTMLInputElement | null;
+    if (target?.type === 'number' && target === this.document.activeElement) target.blur();
+  }
 
   constructor(
     @Inject(DOCUMENT) private document: Document,

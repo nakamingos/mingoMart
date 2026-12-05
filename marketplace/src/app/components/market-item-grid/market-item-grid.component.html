@@ -48,6 +48,7 @@
       (waIntersectionObservee)="onIntersection($event)"
       [class.selected]="selected[marketItem.hashId]"
       [attr.data-index]="i"
+      [class.owned]="marketType === 'owned' && viewType === 'market'"
       [class.bridged]="
         (marketType === 'owned' && viewType === 'market') &&
         marketItem.isBridged
@@ -138,6 +139,7 @@
 
             @if (
               marketType === 'auctions' ||
+              marketType === 'owned' ||
               marketType === 'all'
             ) {
               @if (marketItem.auction; as auction) {

@@ -13,7 +13,10 @@ export const notificationReducer: ActionReducer<NotificationState, Action> = cre
   on(actions.removeNotification, (state, { txId }) => {
     const removeTransaction = {
       ...state,
-      notifications: state.notifications.map(tx => tx.id === txId ? { ...tx, dismissed: true } : tx)
+      notifications: state.notifications.map(tx => tx.id === txId ? { ...tx, dismissed: true } : tx),
+      // A card closed with its X goes while the mouse is still on it, so its mouseleave never
+      // fires. Clear its hover flag, or the next card with this id would never auto-dismiss.
+      notifHoverState: { ...state.notifHoverState, [txId]: false },
     };
     return removeTransaction
   }),

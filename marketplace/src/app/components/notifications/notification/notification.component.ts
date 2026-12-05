@@ -10,6 +10,8 @@ import { WalletAddressDirective } from '@/directives/wallet-address.directive';
 
 import { NotificationPipe } from './notification.pipe';
 
+import { txErrorMessage } from '@/utils/tx-error-message';
+
 import { environment } from '@environments/environment';
 
 import { GlobalState, Notification } from '@/models/global-state';
@@ -71,6 +73,9 @@ export class NotificationComponent {
       }
     });
   }
+
+  /** What to show for a failed transaction */
+  errorMessage = txErrorMessage;
 
   dismiss(txn: Notification) {
     this.store.dispatch(removeNotification({ txId: txn.id }));

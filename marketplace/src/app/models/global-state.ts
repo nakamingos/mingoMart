@@ -181,7 +181,8 @@ export type TxFunction =
   | 'settleAuction'
   | 'withdrawFromVenue'
   | 'delistOnVenue'
-  | 'claimVenueProceeds';
+  | 'claimVenueProceeds'
+  | 'clearStaleDeposit';
 
 export interface TraitFilter {
   [key: string]: string | string[] | null;

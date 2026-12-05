@@ -170,6 +170,17 @@
   <div class="form-wrapper auction">
     <ng-container *ngTemplateOutlet="cooldown; context:{ $implicit: item }" />
 
+    <!-- An earlier send to auction the wallet wrapped: the auction house won't take this item again until then -->
+    @if (leftoverAuctionEnd$ | async; as endMs) {
+      <div class="cooldown-wrapper leftover-auction">
+        <p>
+          <span>An earlier auction didn't go through.</span>
+          <span>Auctioning opens again {{ endMs | date : 'MMM d, h:mm a' }}.</span>
+          <span>You can still list or transfer.</span>
+        </p>
+      </div>
+    }
+
     <div class="form-group">
       <div class="row">
         <div class="auction-duration">
@@ -223,6 +234,8 @@
         </div>
       </div>
     }
+
+    <ng-container *ngTemplateOutlet="smartAccountNotice" />
 
     <div class="form-actions">
       <button i18n type="reset" class="cancel" (click)="closeAuction()">Cancel</button>
@@ -285,6 +298,10 @@
       </div>
     }
 
+    @if (!item.isEscrowed && !item.nft) {
+      <ng-container *ngTemplateOutlet="smartAccountNotice" />
+    }
+
     <div class="form-actions">
       <button i18n type="reset" class="cancel" (click)="closeListing()">Cancel</button>
       <button i18n type="submit" class="submit" (click)="submitListing()">Offer {{ item.singleName }}</button>
@@ -321,6 +338,8 @@
 
     <p i18n>Your {{ item.singleName }} must be held in escrow in order to be listed. <span class="small">While held in escrow, your item will not show in your wallet on other apps/marketplaces.</span></p>
 
+    <ng-container *ngTemplateOutlet="smartAccountNotice" />
+
     <div class="form-actions">
       <button i18n type="reset" class="cancel" (click)="closeEscrow()">Cancel</button>
       <button i18n class="sell" (click)="sendToEscrow()">
@@ -354,6 +373,23 @@
     @if (tx.function === txFunction) {
       <img src="/loader-dark.gif" width="15" height="15" alt="" />
     }
+  }
+</ng-template>
+
+<!-- Smart-account warning, for the forms that send an item by calldata -->
+<ng-template #smartAccountNotice>
+  @if (isSmartAccount$ | async) {
+    <div class="smart-account-notice">
+      <p>Using a MetaMask smart account? If MetaMask shows “Added protection”, untick it for this transaction, or your item won’t move.</p>
+      <button
+        type="button"
+        class="help-button"
+        tippy
+        data-tippy-placement="top"
+        data-tippy-content="Your wallet is a <strong>smart account</strong>: MetaMask has upgraded it (EIP-7702) to run MetaMask’s own contract code. Ethscriptions only move when your wallet sends a transaction straight to the recipient. With “Added protection”, MetaMask sends it through its contract instead, so the transaction succeeds but your item doesn’t move. Ethscriptions sent to a smart account can fail too.<br /><br />To switch back to a standard account in MetaMask: open the account list, click the three dots next to the account, then Account details, then Smart account. <a href='https://support.metamask.com/configure/accounts/switch-to-or-revert-from-a-smart-account/' target='_blank'>MetaMask’s guide</a>">
+        ?
+      </button>
+    </div>
   }
 </ng-template>
 

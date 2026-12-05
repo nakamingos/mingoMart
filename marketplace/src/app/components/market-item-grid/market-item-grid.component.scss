@@ -169,6 +169,33 @@
       }
     }
 
+    // The item number takes the tile's colour, like in Recent Activity. Listings and auctions show
+    // in every grid; the other states only exist in the Owned grid, where they're the owner's to act on.
+    $number-colors: (
+      listing: var(--listed-color),
+      auction: var(--auction-color),
+    );
+
+    @each $state, $color in $number-colors {
+      &.#{$state} .labels-wrapper .label {
+        color: rgba(#{$color}, 1);
+      }
+    }
+
+    &.owned {
+      $owned-number-colors: (
+        in-escrow: var(--escrow-color),
+        wrapped: var(--wrapped-color),
+        bridged: var(--magma),
+      );
+
+      @each $state, $color in $owned-number-colors {
+        &.#{$state} .labels-wrapper .label {
+          color: rgba(#{$color}, 1);
+        }
+      }
+    }
+
     .image-wrapper {
       &.transparent-background {
         img {

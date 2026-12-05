@@ -6,18 +6,19 @@ import { HttpClient } from '@angular/common/http';
 
 import { Store } from '@ngrx/store';
 import { toObservable } from '@angular/core/rxjs-interop';
-import { filter, firstValueFrom, from, map, of, switchMap } from 'rxjs';
+import { BehaviorSubject, catchError, combineLatest, concat, distinctUntilChanged, filter, firstValueFrom, from, map, of, shareReplay, switchMap, timer } from 'rxjs';
 import { signTypedData } from '@wagmi/core';
 
 import { MarketItem } from '@/models/db';
 import { GlobalState, Notification } from '@/models/global-state';
 
-import { Web3Service } from '@/services/web3.service';
+import { TippyDirective } from '@/directives/tippy.directive';
+import { Web3Service, WalletRoutedTransactionError } from '@/services/web3.service';
 import { UtilService } from '@/services/util.service';
 import { DataService } from '@/services/data.service';
 
 import { selectConfig, selectCooldowns, selectWalletAddress } from '@/state/app/app-state.selectors';
-import { upsertNotification } from '@/state/notification/notification.actions';
+import { removeNotification, upsertNotification } from '@/state/notification/notification.actions';
 import { addCooldown } from '@/state/app/app-state.actions';
 import { selectNotifications } from '@/state/notification/notification.selectors';
 import { setCreateConversationWithAddress } from '@/state/chat/chat.actions';
@@ -42,6 +43,7 @@ interface ActionsState {
   standalone: true,
   imports: [
     CommonModule,
+    TippyDirective,
     RouterModule,
     FormsModule,
     ReactiveFormsModule,
@@ -113,6 +115,48 @@ export class ItemActionsComponent {
     switchMap((cooldowns) => this.item$.pipe(
       map((item) => cooldowns[item?.hashId || ''] > 0),
     )),
+  );
+
+  /** Asks the auction house again, e.g. once a send to auction the wallet wrapped has landed */
+  private recheckLeftoverAuction$ = new BehaviorSubject<void>(undefined);
+
+  /**
+   * When an earlier auction of this item that didn't go through stops blocking a new one, in ms, or
+   * null if nothing's in the way. That auction is what a send to auction the wallet wrapped leaves
+   * behind (see Web3Service.ensureSentDirectly): the item never left the wallet, but the auction
+   * house won't start another auction of it until that one has ended. Listing and transferring
+   * still work.
+   */
+  leftoverAuctionEnd$ = combineLatest([
+    this.item$.pipe(
+      map((item) => ({ hashId: item?.hashId, owner: item?.owner?.toLowerCase() })),
+      distinctUntilChanged((a, b) => a.hashId === b.hashId && a.owner === b.owner),
+    ),
+    this.walletAddress$,
+    this.recheckLeftoverAuction$,
+  ]).pipe(
+    switchMap(([item, address]) => {
+      const inWallet = !!item.hashId && !!address && item.owner === address.toLowerCase();
+      if (!inWallet || !this.web3Svc.hasAuctionHouse) return of(null);
+      return from(this.web3Svc.getUnsettledAuctionEnd(item.hashId!)).pipe(catchError(() => of(null)));
+    }),
+    // Shown until it ends, then gone (submitting then settles it first, see clearStaleDeposit)
+    switchMap((endTime) => {
+      const endMs = endTime ? endTime * 1000 : 0;
+      if (endMs <= Date.now()) return of(null);
+      return concat(of(endMs), timer(endMs - Date.now()).pipe(map(() => null)));
+    }),
+    shareReplay({ bufferSize: 1, refCount: true }),
+  );
+
+  /**
+   * Whether the connected wallet is an EIP-7702 smart account. MetaMask can wrap such a wallet's
+   * transaction in its own contract ("Added protection"), and then an item it sends doesn't move,
+   * so the forms that send an item by calldata warn about it.
+   */
+  isSmartAccount$ = this.walletAddress$.pipe(
+    switchMap((address) => address ? from(this.web3Svc.isSmartAccount(address)) : of(false)),
+    shareReplay({ bufferSize: 1, refCount: true }),
   );
 
   transferAddress = new FormControl<string | null>('');
@@ -343,6 +387,7 @@ export class ItemActionsComponent {
       } else if (item.nft) {
         hash = await this.web3Svc.offerHashForSaleL2(hashId, value, address);
       } else {
+        await this.clearStaleDeposit(item, 'market', notification);
         hash = await this.web3Svc.escrowAndOfferHashForSale(hashId, value, address);
       }
 
@@ -366,6 +411,7 @@ export class ItemActionsComponent {
       this.clearAll();
     } catch (err) {
       console.log(err);
+      this.cooldownAfterRoutedDeposit(err, hashId);
 
       notification = {
         ...notification,
@@ -404,6 +450,7 @@ export class ItemActionsComponent {
     try {
       await this.checkConsenus(item);
 
+      await this.clearStaleDeposit(item, 'market', notification);
       const tokenId = item.hashId;
       const hash = await this.web3Svc.sendEthscriptionToContract(tokenId);
 
@@ -425,6 +472,7 @@ export class ItemActionsComponent {
       this.store.dispatch(addCooldown({ cooldown: { [hashId]: Number(receipt.blockNumber) }}));
     } catch (err) {
       console.log(err);
+      this.cooldownAfterRoutedDeposit(err, hashId);
 
       notification = {
         ...notification,
@@ -895,6 +943,7 @@ export class ItemActionsComponent {
       const reservePrice = reservePriceEth ? this.web3Svc.ethToWei(reservePriceEth) : BigInt(0);
 
       await this.checkConsenus(item);
+      await this.clearStaleDeposit(item, 'auctionHouse', notification);
 
       const hash = await this.web3Svc.sendToAuction(
         hashId,
@@ -923,6 +972,7 @@ export class ItemActionsComponent {
       this.store.dispatch(addCooldown({ cooldown: { [hashId]: Number(receipt.blockNumber) }}));
     } catch (err) {
       console.log(err);
+      this.recheckAfterRoutedAuction(err);
 
       notification = {
         ...notification,
@@ -932,6 +982,106 @@ export class ItemActionsComponent {
     } finally {
       this.store.dispatch(upsertNotification({ notification }));
     }
+  }
+
+  /**
+   * Clears what an earlier deposit of this item left in the market or auction house contract when
+   * Ethscriptions didn't count it (the wallet routed it through a smart-account contract, see
+   * Web3Service.ensureSentDirectly). The item never left the wallet, but the contract still has
+   * it on record, so depositing it again would revert. Clearing only resets the contract's record.
+   * Call it only for an item that's in the connected wallet.
+   *
+   * `waiting` is the notification for the action that follows. It's hidden while the clean-up has
+   * its own card, so only one card at a time asks for the wallet. If the clean-up fails, its card
+   * goes and the error is thrown for `waiting` to show.
+   */
+  private async clearStaleDeposit(
+    item: MarketItem,
+    contract: 'market' | 'auctionHouse',
+    waiting: Notification,
+  ): Promise<void> {
+    const address = this.web3Svc.getCurrentAddress()?.toLowerCase();
+    if (!address || item.owner?.toLowerCase() !== address) return;
+
+    let send: () => Promise<string | undefined>;
+    if (contract === 'market') {
+      if (!await this.web3Svc.isInEscrow(item.hashId)) return;
+
+      const blocksLeft = Number(
+        await this.web3Svc.readMarketContract('blocksRemainingUntilValidTransfer', [address, item.hashId]) || 0
+      );
+      if (blocksLeft > 0) {
+        const currentBlock = await this.web3Svc.getCurrentBlockL1();
+        this.startWithdrawCooldown(item.hashId, currentBlock - (this.web3Svc.minCooldown - blocksLeft));
+        throw new Error('An earlier deposit of this item didn\'t go through. It can be cleared once the cooldown ends.');
+      }
+      send = () => this.web3Svc.withdrawHash(item.hashId);
+    } else {
+      const endTime = await this.web3Svc.getUnsettledAuctionEnd(item.hashId);
+      if (endTime === null) return;
+      if (endTime * 1000 > Date.now()) {
+        throw new Error(
+          'An earlier auction of this item didn\'t go through, and the auction house keeps it on record until '
+          + new Date(endTime * 1000).toLocaleString()
+          + '. After that it can be cleared and auctioned again. You can still list it for a fixed price.'
+        );
+      }
+      send = () => this.web3Svc.settleAuction(item.hashId, address);
+    }
+
+    let notification: Notification = {
+      id: this.utilSvc.createIdFromString('clearStaleDeposit' + item.hashId),
+      timestamp: Date.now(),
+      slug: item.slug,
+      type: 'wallet',
+      function: 'clearStaleDeposit',
+      hashId: item.hashId,
+      tokenId: item.tokenId,
+    };
+    this.store.dispatch(removeNotification({ txId: waiting.id }));
+    this.store.dispatch(upsertNotification({ notification }));
+
+    try {
+      const hash = await send();
+      if (!hash) throw new Error('Could not send the transaction');
+
+      notification = { ...notification, type: 'pending', hash };
+      this.store.dispatch(upsertNotification({ notification }));
+
+      const receipt = await this.web3Svc.pollReceipt(hash);
+      if (receipt.status !== 'success') throw new Error('Clearing the earlier deposit failed');
+
+      notification = { ...notification, type: 'complete', hash: receipt.transactionHash };
+      this.store.dispatch(upsertNotification({ notification }));
+      // Bring the next action's card back for its own wallet prompt
+      this.store.dispatch(upsertNotification({ notification: { ...waiting, timestamp: Date.now() } }));
+    } catch (err) {
+      this.store.dispatch(removeNotification({ txId: notification.id }));
+      throw err;
+    }
+  }
+
+  /** After a send to auction the wallet wrapped, shows the auction it left behind once it lands */
+  private async recheckAfterRoutedAuction(err: unknown): Promise<void> {
+    if (!(err instanceof WalletRoutedTransactionError)) return;
+    await this.web3Svc.pollReceipt(err.hash);
+    this.recheckLeftoverAuction$.next();
+  }
+
+  /** Shows the item's cooldown until the market will let a deposit made in `depositBlock` be withdrawn */
+  private startWithdrawCooldown(hashId: string, depositBlock: number): void {
+    this.store.dispatch(addCooldown({ cooldown: { [hashId]: depositBlock } }));
+  }
+
+  /**
+   * After a deposit the wallet routed through its own contract, the market has a deposit on record
+   * that can only be cleared once its withdraw delay is over. Shows the cooldown until then, from
+   * when the transaction is mined.
+   */
+  private async cooldownAfterRoutedDeposit(err: unknown, hashId: string): Promise<void> {
+    if (!(err instanceof WalletRoutedTransactionError)) return;
+    const receipt = await this.web3Svc.pollReceipt(err.hash);
+    this.startWithdrawCooldown(hashId, Number(receipt.blockNumber));
   }
 
   /**

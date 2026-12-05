@@ -5,7 +5,7 @@ import { RouterModule } from '@angular/router';
 
 import { Store } from '@ngrx/store';
 import { toObservable } from '@angular/core/rxjs-interop';
-import { combineLatest, delay, distinctUntilChanged, filter, firstValueFrom, map, of, switchMap, tap } from 'rxjs';
+import { combineLatest, delay, distinctUntilChanged, filter, firstValueFrom, map, of, shareReplay, switchMap, tap } from 'rxjs';
 import { formatEther, zeroAddress } from 'viem';
 
 import { Collection } from '@/models/data.state';
@@ -74,14 +74,14 @@ export class AuctionComponent {
     }).pipe(
       map((auction): MarketItem | null => ({ ...item, auction })),
     )),
+    shareReplay({ bufferSize: 1, refCount: true }),
   );
 
-  auctionBids$ = this.item$.pipe(
-    distinctUntilChanged((a, b) => a?.auction?.auctionId === b?.auction?.auctionId),
-    switchMap((item) => {
-      if (!item?.auction) return of([]);
-      return this.dataSvc.watchAuctionBids(item.auction.auctionId);
-    }),
+  // Follows the auction read from the contract: the item page's item doesn't carry its auction
+  auctionBids$ = this.itemWithAuction$.pipe(
+    map((item) => item?.auction?.auctionId),
+    distinctUntilChanged(),
+    switchMap((auctionId) => auctionId ? this.dataSvc.watchAuctionBids(auctionId) : of([])),
   );
 
   name$ = this.item$.pipe(
@@ -108,6 +108,24 @@ export class AuctionComponent {
     return formatEther(getMinimumBid(auction));
   }
 
+  /** Whether `address` has the highest bid, so a new bid from it tops that bid up */
+  isTopBidder(auction: Auction, address: string | null | undefined): boolean {
+    return !!address && BigInt(auction.amount || 0) > BigInt(0)
+      && address.toLowerCase() === auction.bidder?.toLowerCase();
+  }
+
+  /** For the highest bidder: what a bid of the amount typed in would add to their current bid, in ETH */
+  topUpEth(auction: Auction): string | null {
+    const value = this.bidValue.value;
+    if (!value || value <= 0) return null;
+    try {
+      const difference = this.web3Svc.ethToWei(value) - BigInt(auction.amount);
+      return difference > BigInt(0) ? formatEther(difference) : null;
+    } catch {
+      return null;
+    }
+  }
+
   hasReserve(auction: Auction): boolean {
     return BigInt(auction.reservePrice || 0) > BigInt(0);
   }
@@ -120,7 +138,6 @@ export class AuctionComponent {
     if (!address) return 'Connect a wallet to bid';
     if (auction.settled || this.auctionComplete()) return 'This auction has ended';
     if (address.toLowerCase() === auction.prevOwner?.toLowerCase()) return 'You can\'t bid on your own auction';
-    if (address.toLowerCase() === auction.bidder?.toLowerCase()) return 'You already have the highest bid';
     if (!bidValue || bidValue <= 0) return 'Enter a bid';
 
     let wei: bigint;
@@ -170,8 +187,10 @@ export class AuctionComponent {
       //   hashId: item.hashId
       // });
 
-      // Send the tx
-      const hash = await this.web3Svc.createBid(bidValue, item.hashId, auction.prevOwner!);
+      // Send the tx: the highest bidder raising their own bid only sends the difference
+      const bidWei = this.web3Svc.ethToWei(bidValue);
+      const sendWei = this.isTopBidder(auction, address) ? bidWei - BigInt(auction.amount) : bidWei;
+      const hash = await this.web3Svc.createBid(sendWei, item.hashId, auction.prevOwner!);
       if (!hash) throw new Error('Transaction failed');
 
       // Reset the bid value

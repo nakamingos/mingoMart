@@ -26,6 +26,8 @@ export class AuctionsComponent {
 
   auctions = input<MarketItem[] | null | undefined>();
   auctionImage = output<string | null>();
+  /** The item shown in the banner, so double-clicking it there opens it */
+  auctionHashId = output<string | null>();
 
   collection = input<Collection | null | undefined>();
 
@@ -47,11 +49,7 @@ export class AuctionsComponent {
         const auction = auctions[index];
         if (!auction || !auction.sha) return;
 
-        const image = await this.imageSvc.fetchSupportedImageBySha(auction.sha);
-        const imageUrl = URL.createObjectURL(new Blob([image]));
-
-        this.auctionImage.emit(imageUrl);
-        this.activeAuction.set(auction);
+        await this.showAuction(auction);
       });
     });
 
@@ -65,10 +63,7 @@ export class AuctionsComponent {
     const auction = auctions[this.activeAuctionIndex()];
     if (!auction || !auction.sha) return;
 
-    const image = await this.imageSvc.fetchSupportedImageBySha(auction.sha);
-    const imageUrl = URL.createObjectURL(new Blob([image]));
-    this.auctionImage.emit(imageUrl);
-    this.activeAuction.set(auction);
+    await this.showAuction(auction);
   }
 
   async prevAuction() {
@@ -79,9 +74,15 @@ export class AuctionsComponent {
     const auction = auctions[this.activeAuctionIndex()];
     if (!auction || !auction.sha) return;
 
+    await this.showAuction(auction);
+  }
+
+  /** Shows `auction` as the active one, and its image in the banner */
+  private async showAuction(auction: MarketItem): Promise<void> {
     const image = await this.imageSvc.fetchSupportedImageBySha(auction.sha);
     const imageUrl = URL.createObjectURL(new Blob([image]));
     this.auctionImage.emit(imageUrl);
+    this.auctionHashId.emit(auction.hashId);
     this.activeAuction.set(auction);
   }
 }

@@ -66,6 +66,7 @@ export class IndexComponent {
 
   mintImage = signal<string | null>(null);
   auctionImage = signal<string | null>(null);
+  auctionHashId = signal<string | null>(null);
 
   auctions$ = this.store.select(marketStateSelectors.selectAuctions);
 

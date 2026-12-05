@@ -12,7 +12,7 @@ import { AppKit, createAppKit } from '@reown/appkit'
 import { WagmiAdapter } from '@reown/appkit-adapter-wagmi'
 import { AppKitNetwork, localhost, mainnet, sepolia } from '@reown/appkit/networks'
 
-import { getBlockNumber, getEnsAddress, getEnsAvatar, getEnsName, getTransaction, getTransactionReceipt, multicall, readContract, simulateContract, watchBlockNumber, watchContractEvent } from 'viem/actions';
+import { getBlockNumber, getCode, getEnsAddress, getEnsAvatar, getEnsName, getTransaction, getTransactionReceipt, multicall, readContract, simulateContract, watchBlockNumber, watchContractEvent } from 'viem/actions';
 import { Client, TransactionReceipt, WatchBlockNumberReturnType, WatchContractEventReturnType, bytesToHex, decodeFunctionData, formatEther, isAddress, keccak256, numberToBytes, parseEther, stringToBytes, toHex, zeroAddress, http } from 'viem';
 
 import { reconnect, Config, watchAccount, getPublicClient, getAccount, disconnect, getChainId, getWalletClient, GetWalletClientReturnType, GetAccountReturnType, signTypedData } from '@wagmi/core';
@@ -42,6 +42,20 @@ import { selectIsBanned } from '@/state/app/app-state.selectors';
 
 import { environment } from '@environments/environment';
 
+/**
+ * The wallet routed a transfer by calldata through its own contract, so Ethscriptions won't count
+ * it (see Web3Service.ensureSentDirectly). `hash` is the transaction it sent.
+ */
+export class WalletRoutedTransactionError extends Error {
+  constructor(readonly hash: `0x${string}`) {
+    super(
+      'Your wallet sent this through its own smart-account contract, so Ethscriptions won\'t count it ' +
+      'and the item stays in your wallet. If MetaMask shows "Added protection", untick it and try again ' +
+      'once the cooldown ends.'
+    );
+  }
+}
+
 const marketAddress = environment.marketAddress;
 const marketAddressL2 = environment.marketAddressL2;
 const pointsAddress = environment.pointsAddress;
@@ -70,7 +84,12 @@ const themeVariables = {
 })
 export class Web3Service {
 
-  minCooldown = 4;
+  /**
+   * Blocks to wait after a transaction on an item before acting on it again. Matches the market's
+   * ETHSCRIPTION_TRANSFER_COOLDOWN_BLOCKS: a deposit can't leave the market (withdraw or sale)
+   * until 5 blocks after it was made.
+   */
+  minCooldown = 5;
   connectedState$!: Observable<GetAccountReturnType<Config>>;
 
   l1Client!: Client;
@@ -339,18 +358,18 @@ export class Web3Service {
 
   /**
    * Creates a bid on an auction
-   * @param bidValue The bid value in ETH
+   * @param sendWei What to send, in wei: the whole bid, or for the highest bidder raising their own
+   *   bid, just the difference (the contract adds it to their current bid)
    * @param hashId The hash ID of the item to bid on
    * @param prevOwner The previous owner of the item
    * @returns Promise resolving to the transaction hash if successful
    */
   async createBid(
-    bidValue: number,
+    sendWei: bigint,
     hashId: string,
     prevOwner: string
   ): Promise<string | undefined> {
-    const weiValue = this.ethToWei(bidValue);
-    return await this.writeAuctionContract('createBid', [hashId, prevOwner], weiValue.toString());
+    return await this.writeAuctionContract('createBid', [hashId, prevOwner], sendWei.toString());
   }
 
   /**
@@ -364,6 +383,22 @@ export class Web3Service {
     prevOwner: string
   ): Promise<string | undefined> {
     return await this.writeAuctionContract('settleAuction', [hashId, prevOwner]);
+  }
+
+  /**
+   * This wallet's unsettled auction of `hashId` on the auction house, if there is one. For an item
+   * that's still in the wallet, that's one left by a deposit Ethscriptions didn't count (see
+   * ensureSentDirectly): the contract won't start another auction of the item until it's settled,
+   * which it only allows once the auction has ended.
+   * @returns When it ends, in unix seconds, or null if there's none
+   */
+  async getUnsettledAuctionEnd(hashId: string): Promise<number | null> {
+    const address = getAccount(this.config).address;
+    if (!address || !this.hasAuctionHouse) return null;
+
+    const auction = await this.readAuctionContract('getAuction', [address, hashId]);
+    if (!auction || !auction.startTime || auction.settled) return null;
+    return Number(auction.endTime);
   }
 
   /**
@@ -832,7 +867,34 @@ export class Web3Service {
       data: hashId as `0x${string}`,
     });
 
-    return wallet?.sendTransaction(req);
+    const hash = await wallet.sendTransaction(req);
+    await this.ensureSentDirectly(hash, toAddress);
+    return hash;
+  }
+
+  /**
+   * Ethscriptions only counts a transfer by calldata when the transaction itself goes from the
+   * owner to the recipient. Some smart-account wallets route it through their own contract
+   * instead (MetaMask does when "Added protection" is ticked). The call still reaches the market
+   * or auction house, which records a deposit, but the item never leaves the wallet.
+   * Throws if the transaction went anywhere other than `to`.
+   */
+  private async ensureSentDirectly(hash: `0x${string}`, to: string): Promise<void> {
+    const publicClient = getPublicClient(this.config, { chainId: getChainId(this.config) });
+    if (!publicClient) return;
+
+    let sentTo: string | null | undefined;
+    for (let attempt = 0; attempt < 8 && sentTo === undefined; attempt++) {
+      try {
+        sentTo = (await publicClient.getTransaction({ hash })).to;
+      } catch {
+        await new Promise((resolve) => setTimeout(resolve, 1500));
+      }
+    }
+    // Still not visible to our RPC: wait for it to be mined instead
+    if (sentTo === undefined) sentTo = (await this.waitForTransaction(hash)).to;
+
+    if (sentTo?.toLowerCase() !== to.toLowerCase()) throw new WalletRoutedTransactionError(hash);
   }
 
   /**
@@ -873,7 +935,9 @@ export class Web3Service {
 
     // console.log({req});
 
-    return wallet?.sendTransaction(req);
+    const hash = await wallet.sendTransaction(req);
+    await this.ensureSentDirectly(hash, environment.bridgeAddress);
+    return hash;
   }
 
   /**
@@ -1280,6 +1344,28 @@ export class Web3Service {
    * Gets the currently connected wallet address
    * @returns The connected address
    */
+  private smartAccountChecks = new Map<string, Promise<boolean>>();
+
+  /**
+   * Whether `address` is an EIP-7702 smart account (a wallet MetaMask, for example, has upgraded):
+   * its code is the delegation marker 0xef0100 followed by the contract it runs. Smart-account
+   * wallets can wrap a transaction in their own contract, and then an Ethscription sent by it
+   * doesn't move (see ensureSentDirectly). Cached per address for the session.
+   */
+  isSmartAccount(address: string): Promise<boolean> {
+    const key = address.toLowerCase();
+    if (!this.smartAccountChecks.has(key)) {
+      const check = getCode(this.l1Client, { address: key as `0x${string}` })
+        .then((code) => !!code?.toLowerCase().startsWith('0xef0100'))
+        .catch(() => {
+          this.smartAccountChecks.delete(key); // try again next time
+          return false;
+        });
+      this.smartAccountChecks.set(key, check);
+    }
+    return this.smartAccountChecks.get(key)!;
+  }
+
   getCurrentAddress(): `0x${string}` | undefined {
     const account = getAccount(this.config);
     return account.address;
