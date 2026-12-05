@@ -45,3 +45,11 @@ three dots next to the account → Account details → Smart account;
 
 `Web3Service.isSmartAccount()` already does the check: a smart account's code starts with
 `0xef0100`, and the answer is cached per wallet.
+
+## Grid display toggles
+
+Two switches for the item grids (All, Listings, Auctions, Owned), remembered per browser:
+
+- **Show prices:** hide or show the price line under each tile (listing price, current bid or
+  reserve, and the USD value), for a cleaner view of just the art and item numbers.
+- **Spaced layout:** put gaps between the tiles instead of the current edge-to-edge grid.
