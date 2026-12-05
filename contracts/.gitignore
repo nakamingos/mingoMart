@@ -11,7 +11,10 @@ build/
 
 # Environment files
 .env
-.openzeppelin/
+# OpenZeppelin upgrades manifests: commit mainnet's (needed to check future upgrades of the
+# market proxy's storage layout); the rest are local or test networks.
+.openzeppelin/*
+!.openzeppelin/mainnet.json
 
 # System files
 .DS_Store

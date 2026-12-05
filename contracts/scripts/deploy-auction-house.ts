@@ -11,7 +11,9 @@
  *                    (A dry run on the in-memory chain, with no --network, deploys a throwaway one.)
  *   NEW_OWNER        Optional. Hand the auction house to this address after deploying.
  *   AUCTION_HOUSE_ADDRESS  Optional. Finish setting up an auction house this script already deployed
- *                    (e.g. after a failed step) instead of deploying another one.
+ *                    (e.g. after a failed step) instead of deploying another one. Before anything is
+ *                    sent, its code must match this build's MingoMartAuctionHouse exactly, and its
+ *                    Points address and owner must be the expected ones.
  *   DEPLOY_CONFIRM   Required on any non-local network; must equal the network name.
  *
  * Afterwards:
@@ -79,6 +81,26 @@ async function main() {
   const newOwner = envAddress('NEW_OWNER');
   const existingHouse = envAddress('AUCTION_HOUSE_ADDRESS');
 
+  // A resumed auction house is about to be granted a Points role: make sure it's really ours first
+  if (existingHouse) {
+    const code = await ethers.provider.getCode(existingHouse);
+    if (code === '0x') throw new Error(`No contract at ${existingHouse}`);
+    // MingoMartAuctionHouse has no immutables, so a deployed one's code is the artifact's, byte for byte
+    const { deployedBytecode } = await hre.artifacts.readArtifact(AUCTION_HOUSE);
+    if (code.toLowerCase() !== deployedBytecode.toLowerCase()) {
+      throw new Error(`${existingHouse} is not this build's MingoMartAuctionHouse (its code differs)`);
+    }
+    const house = (await ethers.getContractAt(AUCTION_HOUSE, existingHouse)) as unknown as MingoMartAuctionHouse;
+    const housePoints = await house.pointsAddress();
+    if (housePoints !== pointsAddress) {
+      throw new Error(`${existingHouse} uses Points ${housePoints}, not POINTS_ADDRESS ${pointsAddress}`);
+    }
+    const houseOwner = await house.owner();
+    if (houseOwner !== deployer.address && houseOwner !== newOwner) {
+      throw new Error(`${existingHouse} is owned by ${houseOwner}, neither the deployer nor NEW_OWNER`);
+    }
+  }
+
   console.log('=====================================================================');
   console.log(`Network:   ${network} (chainId ${chainId})`);
   console.log(`Deployer:  ${deployer.address} (${ethers.formatEther(startBalance)} ETH)`);
@@ -99,7 +121,6 @@ async function main() {
   let auctionHouse: MingoMartAuctionHouse;
   let deployBlock: number | null = null;
   if (existingHouse) {
-    if ((await ethers.provider.getCode(existingHouse)) === '0x') throw new Error(`No contract at ${existingHouse}`);
     auctionHouse = (await ethers.getContractAt(AUCTION_HOUSE, existingHouse)) as unknown as MingoMartAuctionHouse;
     console.log(`Using the auction house:  ${existingHouse}`);
   } else {
@@ -119,7 +140,9 @@ async function main() {
   const MANAGER_ROLE = await points.POINTS_MANAGER_ROLE();
   const ADMIN_ROLE = await points.DEFAULT_ADMIN_ROLE();
   const canGrant = await points.hasRole(ADMIN_ROLE, deployer.address);
-  if (canGrant) {
+  if (await points.hasRole(MANAGER_ROLE, auctionHouseAddress)) {
+    console.log('The auction house already holds POINTS_MANAGER_ROLE');
+  } else if (canGrant) {
     await (await points.grantRole(MANAGER_ROLE, auctionHouseAddress)).wait();
     console.log('Granted POINTS_MANAGER_ROLE to the auction house');
   } else {
@@ -150,8 +173,10 @@ async function main() {
     if (record.auctionHouse?.address && record.auctionHouse.address !== auctionHouseAddress) {
       record.previousAuctionHouses = [...(record.previousAuctionHouses ?? []), record.auctionHouse];
     }
+    // Its own Points address: a replacement house may use a different one from the market's
     record.auctionHouse = {
       address: auctionHouseAddress,
+      points: pointsAddress,
       deployBlock: deployBlock ?? (record.auctionHouse?.address === auctionHouseAddress ? record.auctionHouse.deployBlock : null),
       deployedAt: new Date().toISOString(),
       owner: expectedOwner,
@@ -167,7 +192,7 @@ async function main() {
   console.log(`  auctionHouseAddress: '${auctionHouseAddress.toLowerCase()}'`);
   if (!isLocal) {
     console.log('\nVerify with:');
-    console.log(`  yarn hardhat verify --network ${network} --contract ${AUCTION_HOUSE} ${auctionHouseAddress} ${pointsAddress}`);
+    console.log(`  yarn hardhat verify etherscan --network ${network} --contract ${AUCTION_HOUSE} ${auctionHouseAddress} ${pointsAddress}`);
   }
 
   const spent = startBalance - (await ethers.provider.getBalance(deployer.address));

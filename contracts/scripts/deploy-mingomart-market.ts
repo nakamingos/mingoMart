@@ -12,6 +12,7 @@
  *   NEW_OWNER        Hand everything to this address after deploying (e.g. a Safe): market and
  *                    auction house ownership, the ProxyAdmin (upgrade rights) and, for a Points
  *                    contract deployed here, its admin role. The deployer's roles are renounced.
+ *                    Must not be the deployer (leave it unset to keep ownership).
  *   DEPLOY_CONFIRM   Required on any non-local network; must equal the network name.
  *
  * Safety notes (why it's done this way):
@@ -26,6 +27,12 @@
  * - The implementation is checked with OpenZeppelin's upgrade-safety validation before deploying, and
  *   the proxy is registered with the upgrades plugin (forceImport), so later upgrades can be checked
  *   against this storage layout.
+ * - Everything that can be checked is checked before the first transaction (NEW_OWNER, a reused
+ *   Points contract, an existing deployment record).
+ * - The deployment record is written after every step, marked "status": "in progress" until the
+ *   end, so if a step fails the addresses deployed so far are on disk. On a live network the script
+ *   refuses to run while a record exists: finish a failed deploy by hand from that record (or move
+ *   it aside to start again) rather than deploying a second set.
  */
 import fs from 'fs';
 import path from 'path';
@@ -97,6 +104,46 @@ async function main() {
   const newOwner = envAddress('NEW_OWNER');
   const version = BigInt(process.env.MARKET_VERSION || '1');
 
+  // Preflight: nothing below sends a transaction ---------------------------------------------------
+  // Handing to the deployer would grant it the Points admin role it already has, then renounce it,
+  // leaving Points with no admin at all.
+  if (newOwner === deployer.address) {
+    throw new Error('NEW_OWNER is the deployer: leave NEW_OWNER unset to keep ownership');
+  }
+  if (existingPoints) {
+    if ((await ethers.provider.getCode(existingPoints)) === '0x') {
+      throw new Error(`POINTS_ADDRESS ${existingPoints} has no contract on ${network}`);
+    }
+    const reused = (await ethers.getContractAt(POINTS, existingPoints)) as unknown as PointsContract;
+    try {
+      await reused.POINTS_MANAGER_ROLE();
+    } catch {
+      throw new Error(`POINTS_ADDRESS ${existingPoints} doesn't look like a Points contract`);
+    }
+  }
+  const recordFile = path.join(import.meta.dirname, '..', 'deployments', `mingomart-market.${network}.json`);
+  if (!isLocal && fs.existsSync(recordFile)) {
+    throw new Error(
+      `${path.relative(process.cwd(), recordFile)} already exists. If it's from a deploy that failed partway, ` +
+      'finish that one from the record instead of deploying again; to start over, move the file aside first.'
+    );
+  }
+  // Written after each step (see the notes at the top); the in-memory chain leaves no record
+  const record: Record<string, any> = {
+    status: 'in progress',
+    network,
+    chainId: Number(chainId),
+    deployer: deployer.address,
+    owner: newOwner ?? deployer.address,
+    contractVersion: Number(version),
+  };
+  const saveRecord = (step: string) => {
+    record.lastStep = step;
+    if (isInMemory) return;
+    fs.mkdirSync(path.dirname(recordFile), { recursive: true });
+    fs.writeFileSync(recordFile, JSON.stringify(record, null, 2) + '\n');
+  };
+
   console.log('=====================================================================');
   console.log(`Network:   ${network} (chainId ${chainId})`);
   console.log(`Deployer:  ${deployer.address} (${ethers.formatEther(startBalance)} ETH)`);
@@ -126,6 +173,8 @@ async function main() {
     console.log(`Points deployed:          ${await points.getAddress()}`);
   }
   const pointsAddress = await points.getAddress();
+  record.points = { address: pointsAddress, deployedHere: deployedPoints };
+  saveRecord('points');
 
   // 2. Market (implementation + proxy, initialised in the proxy constructor) -------------------
   const Market = await ethers.getContractFactory(MARKET);
@@ -134,6 +183,8 @@ async function main() {
   const implementation = (await Market.deploy()) as MingoMartMarket;
   await implementation.waitForDeployment();
   const implementationAddress = await implementation.getAddress();
+  record.market = { implementation: implementationAddress };
+  saveRecord('market implementation');
 
   const Proxy = await ethers.getContractFactory(PROXY);
   const proxy = await Proxy.deploy(implementationAddress, version, pointsAddress);
@@ -145,6 +196,13 @@ async function main() {
   const deployReceipt = await proxy.deploymentTransaction()!.wait(confirmations);
   const market = Market.attach(marketAddress) as MingoMartMarket;
   const proxyAdminAddress = await upgrades.erc1967.getAdminAddress(marketAddress);
+  record.market = {
+    proxy: marketAddress,
+    implementation: implementationAddress,
+    proxyAdmin: proxyAdminAddress,
+    deployBlock: deployReceipt?.blockNumber ?? null,
+  };
+  saveRecord('market proxy');
 
   // Record the proxy in the upgrades plugin's manifest (.openzeppelin/) for future upgrade checks.
   await upgrades.forceImport(marketAddress, Market, UPGRADE_OPTS);
@@ -159,6 +217,12 @@ async function main() {
   const auctionHouseAddress = await auctionHouse.getAddress();
   const auctionReceipt = await auctionHouse.deploymentTransaction()!.wait(confirmations);
   console.log(`Auction house deployed:   ${auctionHouseAddress}`);
+  record.auctionHouse = {
+    address: auctionHouseAddress,
+    points: pointsAddress,
+    deployBlock: auctionReceipt?.blockNumber ?? null,
+  };
+  saveRecord('auction house');
 
   // 4. Points roles ------------------------------------------------------------------------------
   const MANAGER_ROLE = await points.POINTS_MANAGER_ROLE();
@@ -168,6 +232,7 @@ async function main() {
     await (await points.grantRole(MANAGER_ROLE, marketAddress)).wait();
     await (await points.grantRole(MANAGER_ROLE, auctionHouseAddress)).wait();
     console.log('Granted POINTS_MANAGER_ROLE to the market proxy and the auction house');
+    saveRecord('points roles');
   } else {
     console.log('\n!! Deployer is not a Points admin, so the roles were NOT granted. A Points admin must call:');
     console.log(`   Points(${pointsAddress}).grantRole(${MANAGER_ROLE}, ${marketAddress})`);
@@ -186,10 +251,13 @@ async function main() {
     await (await auctionHouse.transferOwnership(newOwner)).wait();
     if (deployedPoints) {
       await (await points.grantRole(ADMIN_ROLE, newOwner)).wait();
+      // Never renounce until the new owner is confirmed as admin, or Points could end up with none
+      await check(async () => await points.hasRole(ADMIN_ROLE, newOwner), `${newOwner} is a Points admin`);
       await (await points.renounceRole(MANAGER_ROLE, deployer.address)).wait();
       await (await points.renounceRole(ADMIN_ROLE, deployer.address)).wait();
     }
     console.log(`Ownership handed to ${newOwner}`);
+    saveRecord('ownership handed over');
   }
 
   // 6. Checks ------------------------------------------------------------------------------------
@@ -228,32 +296,13 @@ async function main() {
   await expectInitializeReverts('implementation', () => implementation.initialize.staticCall(version, pointsAddress));
   console.log('  ✓ implementation rejects initialize() (initializers disabled)');
 
-  // 7. Record ------------------------------------------------------------------------------------
-  const record = {
-    network,
-    chainId: Number(chainId),
-    deployedAt: new Date().toISOString(),
-    deployer: deployer.address,
-    owner: expectedOwner,
-    contractVersion: Number(version),
-    market: {
-      proxy: marketAddress,
-      implementation: implementationAddress,
-      proxyAdmin: proxyAdminAddress,
-      deployBlock: deployReceipt?.blockNumber ?? null,
-    },
-    auctionHouse: {
-      address: auctionHouseAddress,
-      deployBlock: auctionReceipt?.blockNumber ?? null,
-    },
-    points: { address: pointsAddress, deployedHere: deployedPoints },
-  };
+  // 7. Record: complete ----------------------------------------------------------------------------
+  delete record.status;
+  delete record.lastStep;
+  record.deployedAt = new Date().toISOString();
   if (!isInMemory) {
-    const dir = path.join(import.meta.dirname, '..', 'deployments');
-    fs.mkdirSync(dir, { recursive: true });
-    const file = path.join(dir, `mingomart-market.${network}.json`);
-    fs.writeFileSync(file, JSON.stringify(record, null, 2) + '\n');
-    console.log(`\nDeployment record written to ${path.relative(process.cwd(), file)}`);
+    fs.writeFileSync(recordFile, JSON.stringify(record, null, 2) + '\n');
+    console.log(`\nDeployment record written to ${path.relative(process.cwd(), recordFile)}`);
   }
 
   console.log('\nIndexer env:');
@@ -265,14 +314,17 @@ async function main() {
   console.log(`  auctionHouseAddress: '${auctionHouseAddress.toLowerCase()}'`);
   console.log(`  pointsAddress: '${pointsAddress.toLowerCase()}'`);
   if (!isLocal) {
-    console.log('\nVerify with:');
-    console.log(`  yarn hardhat verify --network ${network} --contract ${MARKET} ${implementationAddress}`);
-    console.log(
-      `  yarn hardhat verify --network ${network} --contract ${PROXY} ${marketAddress} ${implementationAddress} ${version} ${pointsAddress}`
-    );
+    // One explorer at a time: plain `hardhat verify` on the proxy's address is taken over by the
+    // OpenZeppelin upgrades plugin, which applies --contract to the implementation and fails.
+    const verifyCommands = [
+      ...(deployedPoints ? [`--contract ${POINTS} ${pointsAddress}`] : []),
+      `--contract ${MARKET} ${implementationAddress}`,
+      `--contract ${PROXY} ${marketAddress} ${implementationAddress} ${version} ${pointsAddress}`,
+      `--contract ${AUCTION_HOUSE} ${auctionHouseAddress} ${pointsAddress}`,
+    ];
+    console.log('\nVerify with (run the same lines with sourcify and blockscout in place of etherscan for those explorers):');
+    for (const args of verifyCommands) console.log(`  yarn hardhat verify etherscan --network ${network} ${args}`);
     console.log('  (The ProxyAdmin is created by the proxy; Etherscan usually matches it to OpenZeppelin\'s source.)');
-    console.log(`  yarn hardhat verify --network ${network} --contract ${AUCTION_HOUSE} ${auctionHouseAddress} ${pointsAddress}`);
-    if (deployedPoints) console.log(`  yarn hardhat verify --network ${network} --contract ${POINTS} ${pointsAddress}`);
   }
 
   const spent = startBalance - (await ethers.provider.getBalance(deployer.address));

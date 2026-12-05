@@ -16,3 +16,6 @@ supabase/snippets/
 # Yarn 4: commit only the shared release at the repo root
 **/.yarn/*
 !/.yarn/releases
+
+# Scratch output from local tools and agents (e.g. the pre-mainnet audit evidence)
+/temp/
