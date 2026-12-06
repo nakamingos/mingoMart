@@ -158,7 +158,8 @@ export class MarketStateEffects {
           )
         ),
         scan((acc, { events, hasMoreEvents, page }) => {
-          const nextEvents = page === 0 ? events : [...acc.events, ...events];
+          // A page can arrive again when the activity refreshes: replace it rather than adding it twice
+          const nextEvents = [...acc.events.slice(0, page * EVENT_PAGE_SIZE), ...events];
           return {
             events: nextEvents,
             hasMoreEvents,

@@ -376,10 +376,40 @@ export class DataService {
 
     return merge(
       rpcFetch$,
-      this.watchEthscriptionsBySlug(slug).pipe(
+      merge(
+        // An item changing hands (sales, deposits, withdrawals, settlements)
+        this.watchEthscriptionsBySlug(slug),
+        // Activity that leaves the owner as it is: bids, and listing an escrowed item again
+        this.watchBidsAndListings(),
+      ).pipe(
         switchMap(() => rpcFetch$)
       )
     );
+  }
+
+  /**
+   * Fires (at most every 3 seconds) when an auction bid is recorded or a listing changes. Neither
+   * changes the item's owner, so watchEthscriptionsBySlug doesn't see them.
+   */
+  private bidsAndListings$?: Observable<void>;
+  private watchBidsAndListings(): Observable<void> {
+    if (!this.bidsAndListings$) {
+      this.bidsAndListings$ = new Observable<void>((subscriber) => {
+        const channel = this.openChannel('bids_and_listings')
+          .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'auctionBids' + this.suffix }, () => subscriber.next())
+          .on('postgres_changes', { event: '*', schema: 'public', table: 'listings' + this.suffix }, () => subscriber.next())
+          .subscribe();
+
+        return () => {
+          channel.unsubscribe();
+          this.bidsAndListings$ = undefined;
+        };
+      }).pipe(
+        debounceTime(3000),
+        share()
+      );
+    }
+    return this.bidsAndListings$;
   }
 
   /**
