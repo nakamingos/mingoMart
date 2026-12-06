@@ -24,7 +24,9 @@ import * as appStateActions from '@/state/app/app-state.actions';
 import * as appStateSelectors from '@/state/app/app-state.selectors';
 
 import { Collection } from '@/models/data.state';
-import { firstValueFrom } from 'rxjs';
+import { combineLatest, firstValueFrom, map } from 'rxjs';
+
+import { ActivityGroup, visibleActivity } from './activity-groups';
 import { normalizeDefaultBackground } from '@/constants/background-color';
 
 @Component({
@@ -98,8 +100,23 @@ export class RecentActivityComponent {
     // HashNoLongerForSale: 'Offer withdrawn',
   };
 
+  /** A bundle's cards (several items from one Emblem vault) */
+  bundleLabels: any = {
+    HashOffered: 'Offered Bundle',
+    HashBought: 'Bought Bundle',
+    transfer: 'Transferred Bundle to',
+    wrapped: 'Wrapped Bundle by',
+    unwrapped: 'Unwrapped Bundle by',
+  };
+
   usd$ = this.store.select(dataStateSelectors.selectUsd);
-  events$ = this.store.select(dataStateSelectors.selectEvents);
+  /** One card per event, except a bundle's events, which share cards (see groupActivity) */
+  groups$ = combineLatest([
+    this.store.select(dataStateSelectors.selectEvents),
+    this.store.select(dataStateSelectors.selectEventsLookahead),
+  ]).pipe(
+    map(([events, lookahead]) => events ? visibleActivity(events, lookahead) : null),
+  );
   showViewMore$ = this.store.select(dataStateSelectors.selectHasMoreEvents);
 
   constructor(
@@ -124,6 +141,11 @@ export class RecentActivityComponent {
   resetPagination() {
     this.store.dispatch(appStateActions.setEventPage({ page: 0 }));
     this.scroller?.nativeElement?.scrollTo({ left: 0, top: 0 });
+  }
+
+  label(group: ActivityGroup): string {
+    const type = group.event.type!;
+    return (group.items.length > 1 && this.bundleLabels[type]) || this.labels[type];
   }
 
   hasTransparentBackground(): boolean {

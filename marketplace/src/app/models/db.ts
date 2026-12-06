@@ -45,11 +45,15 @@ export interface MarketItem {
     tokenId: number
   }
 
-  /** Wrapped by another venue (e.g. Emblem Vault): the item sits at vaultAddress, and owner holds the wrapper token. */
+  /** Wrapped by another venue (e.g. Emblem Vault): the item sits at vaultAddress, and owner holds the wrapper token (tokenId). */
   wrap?: {
     venue: EventVenue
     owner: string | null
     vaultAddress: string
+    tokenId?: string
+    contract?: string
+    /** How many items the wrapper token holds (more than 1: sold together, as a bundle) */
+    bundleSize?: number
   } | null
 
   loading: boolean
@@ -80,11 +84,20 @@ export interface Event {
 
   slug?: string
   tokenId?: number | null
+  /**
+   * Wrapper tokens that have held this item ("contract:tokenId"), to recognize a bundle's events in
+   * Recent Activity. Only set on events that share their transaction with others.
+   */
+  wrapTokens?: string[]
+  /** On an item page: a sale of the bundle (several items in one Emblem vault) this item was in */
+  bundle?: boolean
 }
 export interface ExternalListing {
   venue: EventVenue
   createdAt: string
   minValue: string
+  /** For a wrapped item: how many items the listing sells together */
+  bundleSize?: number
 }
 
 export interface Listing {

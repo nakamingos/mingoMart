@@ -14,6 +14,11 @@ export const selectEvents = createSelector(
   (appState: DataState) => appState.events
 );
 
+export const selectEventsLookahead = createSelector(
+  selectDataState,
+  (appState: DataState) => appState.eventsLookahead
+);
+
 export const selectHasMoreEvents = createSelector(
   selectDataState,
   (appState: DataState) => appState.hasMoreEvents

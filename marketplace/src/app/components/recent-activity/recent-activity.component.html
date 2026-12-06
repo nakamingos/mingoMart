@@ -25,37 +25,46 @@
     class="events-items">
 
     @for (
-      event of events$ | async;
-      track (event.hashId + '-' + event.type + '-' + event.from + '-' + event.tokenId + '-' + idx);
+      group of groups$ | async;
+      track (group.key + '-' + idx);
       let idx = $index
     ) {
-      <a
-        [routerLink]="['/', 'details', event.hashId]"
+      @let event = group.event;
+      <div
         class="event-item"
-        [class]="event.type | lowercase">
+        [class]="event.type | lowercase"
+        [class.bundle]="group.items.length > 1"
+        [style.--bundle-size]="group.items.length">
 
-        <div class="image-wrapper" [class.transparent-background]="hasTransparentBackground()" [style.--event-base-background]="imageBackgroundColor()">
-          <img
-            [lazyLoad]="dataSvc.staticUrl + '/static/images/' + event.sha"
-            [defaultImage]="'/loadingmingo.gif'"
-            width="120"
-            height="120"
-          />
+        <!-- A bundle's items side by side, each with its number; the venue once, at the end -->
+        <div class="items">
+          @for (item of group.items; track item.hashId; let last = $last) {
+            <a [routerLink]="['/', 'details', item.hashId]" class="item">
+              <div class="image-wrapper" [class.transparent-background]="hasTransparentBackground()" [style.--event-base-background]="imageBackgroundColor()">
+                <img
+                  [lazyLoad]="dataSvc.staticUrl + '/static/images/' + item.sha"
+                  [defaultImage]="'/loadingmingo.gif'"
+                  width="120"
+                  height="120"
+                />
+              </div>
+
+              <div class="token-id">
+                <span>#{{ item.tokenId }}</span>
+                <!-- Only for events on other markets. Mingo Mart has no logo, so its events are empty. -->
+                @if (last && event.venue && event.venue !== 'native-ethscriptions') {
+                  <app-venue-logo [venue]="event.venue" />
+                }
+              </div>
+            </a>
+          }
         </div>
 
         <div class="labels-wrapper">
 
-          <div class="token-id">
-            <span>#{{ event.tokenId }}</span>
-            <!-- Only for events on other markets. Mingo Mart has no logo, so its events are empty. -->
-            @if (event.venue && event.venue !== 'native-ethscriptions') {
-              <app-venue-logo [venue]="event.venue" />
-            }
-          </div>
-
           <div class="label">
             @if (event.type) {
-              <span class="label-text" [innerHTML]="labels[event.type] + ' '"></span>
+              <span class="label-text" [innerHTML]="label(group) + ' '"></span>
             }
 
             @if (
@@ -95,7 +104,7 @@
             </div>
           </div>
         </div>
-      </a>
+      </div>
     } @empty {
       @for (i of [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1]; track idx; let idx = $index) {
         <span class="event-item">

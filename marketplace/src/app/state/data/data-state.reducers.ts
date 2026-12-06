@@ -6,6 +6,7 @@ import * as actions from '../data/data-state.actions';
 export const initialState: DataState = {
   usd: null,
   events: null,
+  eventsLookahead: [],
   hasMoreEvents: false,
   userOpenBids: [],
   txHistory: null,
@@ -24,10 +25,11 @@ export const dataStateReducer: ActionReducer<DataState, Action> = createReducer(
     };
     return setUsd
   }),
-  on(actions.setEvents, (state, { events, hasMoreEvents }) => {
+  on(actions.setEvents, (state, { events, eventsLookahead, hasMoreEvents }) => {
     const setEvents = {
       ...state,
       events,
+      eventsLookahead: eventsLookahead ?? [],
       hasMoreEvents,
     };
     return setEvents

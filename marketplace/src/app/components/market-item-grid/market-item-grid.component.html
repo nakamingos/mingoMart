@@ -118,9 +118,14 @@
           <div class="labels-wrapper">
             <div class="label">
               <span>#{{ marketItem.tokenId }}</span>
-              <!-- Held in another market's escrow for this owner -->
-              @if (marketType === 'owned' && marketItem.escrowVenue) {
-                <app-venue-logo [venue]="marketItem.escrowVenue" />
+              <!-- The other market its price is from; on Owned, otherwise the market holding it in
+                   escrow for this owner, or the wrapper it's in (e.g. Emblem Vault) -->
+              @let otherVenue = marketItem.listing ? null : (
+                marketItem.externalListing?.venue
+                ?? (marketType === 'owned' ? (marketItem.escrowVenue ?? marketItem.wrap?.venue) : null)
+              );
+              @if (otherVenue) {
+                <app-venue-logo [venue]="otherVenue" />
               }
             </div>
 
@@ -129,7 +134,10 @@
               marketType === 'owned' ||
               marketType === 'all'
             ) {
-              @if (marketItem.listing ?? marketItem.externalListing; as listing) {
+              @if (!marketItem.listing && (marketItem.externalListing?.bundleSize ?? 1) > 1) {
+                <!-- Listed with other items in one vault: the price is for all of them -->
+                <p i18n>Bundle</p>
+              } @else if (marketItem.listing ?? marketItem.externalListing; as listing) {
                 <p i18n>
                   {{ (listing.minValue | weiToEth) | number : '1.0-5' }}Ξ<br />
                   ${{ ((listing.minValue | weiToEth) * ((usd$ | async) || 0)) | formatCash }}

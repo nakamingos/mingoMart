@@ -58,12 +58,41 @@ section {
   .event-item {
     position: relative;
 
-    min-width: 12rem;
-    width: 12rem;
-    max-width: 12rem;
+    // A bundle's card is one item wide per item
+    --event-width: calc(12rem * var(--bundle-size, 1));
+    min-width: var(--event-width);
+    width: var(--event-width);
+    max-width: var(--event-width);
 
     text-decoration: none;
     color: rgba(var(--text-color), 1);
+
+    .items {
+      display: flex;
+    }
+
+    .item {
+      width: 12rem;
+      text-decoration: none;
+      color: inherit;
+    }
+
+    .token-id {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      width: 100%;
+
+      padding-top: 1rem;
+      margin-bottom: .5rem;
+
+      font-weight: 700;
+      color: rgba(var(--highlight-text), 1);
+
+      app-venue-logo {
+        margin: -.5rem 0; // Don't make this row taller than other events'
+      }
+    }
 
     .index {
       position: absolute;
@@ -103,29 +132,11 @@ section {
       flex-direction: column;
       align-items: flex-start;
 
-      padding: 1rem 0 0;
-
-      .token-id {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        width: 100%;
-
-        font-weight: 700;
-        color: rgba(var(--highlight-text), 1);
-
-        margin-bottom: .5rem;
-
-        app-venue-logo {
-          margin: -.5rem 0; // Don't make this row taller than other events'
-        }
-      }
-
       .label {
         color: rgba(var(--text-color), .9);
         font-size: 1.4rem;
         font-weight: 500;
-        max-width: 12rem;
+        max-width: var(--event-width, 12rem); // A bundle's text spans its card
 
         .label-text {
           display: block;
@@ -174,10 +185,8 @@ section {
           background-color: #{$color};
         }
 
-        .labels-wrapper {
-          .token-id {
-            color: #{$color};
-          }
+        .token-id {
+          color: #{$color};
         }
       }
     }
@@ -238,7 +247,7 @@ section {
 
     .event-item,
     .sale-item {
-      min-width: 12rem;
+      min-width: var(--event-width, 12rem);
     }
   }
 }

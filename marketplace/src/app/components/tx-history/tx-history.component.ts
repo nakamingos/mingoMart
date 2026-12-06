@@ -18,7 +18,8 @@ import { DataService } from '@/services/data.service';
 import { EventType, GlobalState } from '@/models/global-state';
 import { VenueLogoComponent } from '@/components/venue-logo/venue-logo.component';
 import { AddressVenueLogoComponent } from '@/components/address-venue-logo/address-venue-logo.component';
-import { MarketItem } from '@/models/db';
+import { Event, MarketItem } from '@/models/db';
+import { getOpenSeaItemUrl } from '@/constants/event-venues';
 
 import { environment } from '@environments/environment';
 
@@ -89,6 +90,18 @@ export class TxHistoryComponent implements OnChanges {
     private store: Store<GlobalState>,
     private dataSvc: DataService,
   ) {}
+
+  /**
+   * Where an event's time links to: its transaction, or for an OpenSea listing (an off-chain
+   * order, so no block) the wrapper's page on OpenSea.
+   */
+  txUrl(event: Event): string | null {
+    if (event.blockNumber == null && event.venue === 'opensea') {
+      const tokenId = this.item?.wrap?.tokenId;
+      return tokenId ? getOpenSeaItemUrl(tokenId) : null;
+    }
+    return `${this.explorerUrl}/tx/${event.txHash}`;
+  }
 
   ngOnChanges(changes: SimpleChanges): void {
     if (changes.item && changes.item.currentValue) {

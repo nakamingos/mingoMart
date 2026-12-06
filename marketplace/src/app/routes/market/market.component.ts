@@ -640,7 +640,10 @@ export class MarketComponent {
 
     Object.values(this.selected).forEach((item: MarketItem) => {
       // console.log({item});
-      if (item.escrowVenue) {
+      if (item.wrap) {
+        // Wrapped: the holder has the wrapper, not the item, so nothing here can move it.
+        return;
+      } else if (item.escrowVenue) {
         // Held by another market: withdrawing it from there is the only bulk action.
         if (getExternalEscrowByVenue(item.escrowVenue)?.canWithdraw) this.actionsState.canWithdraw = true;
       } else if (item.isEscrowed) {

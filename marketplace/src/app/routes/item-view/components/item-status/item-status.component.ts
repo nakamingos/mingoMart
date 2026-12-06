@@ -15,7 +15,7 @@ import { WeiToEthPipe } from '@/pipes/wei-to-eth.pipe';
 
 import { environment } from '@environments/environment';
 import { selectUsd } from '@/state/data/data-state.selectors';
-import { getEventVenueLabel } from '@/constants/event-venues';
+import { getEventVenueLabel, getOpenSeaItemUrl } from '@/constants/event-venues';
 import { getExternalEscrowByVenue } from '@/constants/escrow-venues';
 
 @Component({
@@ -43,6 +43,7 @@ export class ItemStatusComponent {
   item = input.required<MarketItem>();
 
   venueLabel = getEventVenueLabel;
+  openSeaItemUrl = getOpenSeaItemUrl;
   venueEscrow = getExternalEscrowByVenue;
 
   usd$ = this.store.select(selectUsd);

@@ -22,7 +22,9 @@ import { MarketItem, Event } from '@/models/db';
 import { defaultSort, marketSorts } from '@/constants/sorts';
 
 const EVENT_PAGE_SIZE = 24;
-const EVENT_FETCH_SIZE = EVENT_PAGE_SIZE + 1;
+/** Past each page: enough for the biggest bundle's cards (12 items: its sale and its transfers) */
+const EVENT_LOOKAHEAD = 24;
+const EVENT_FETCH_SIZE = EVENT_PAGE_SIZE + EVENT_LOOKAHEAD;
 
 @Injectable()
 export class MarketStateEffects {
@@ -152,29 +154,32 @@ export class MarketStateEffects {
           this.dataSvc.fetchEvents(page * EVENT_PAGE_SIZE, EVENT_FETCH_SIZE, eventTypeFilter, marketSlug).pipe(
             map((events) => ({
               events: events.slice(0, EVENT_PAGE_SIZE),
+              lookahead: events.slice(EVENT_PAGE_SIZE),
               hasMoreEvents: events.length > EVENT_PAGE_SIZE,
               page,
             }))
           )
         ),
-        scan((acc, { events, hasMoreEvents, page }) => {
+        scan((acc, { events, lookahead, hasMoreEvents, page }) => {
           // A page can arrive again when the activity refreshes: replace it rather than adding it twice
           const nextEvents = [...acc.events.slice(0, page * EVENT_PAGE_SIZE), ...events];
           return {
             events: nextEvents,
+            lookahead,
             hasMoreEvents,
           };
         }, {
           events: [] as Event[],
+          lookahead: [] as Event[],
           hasMoreEvents: false,
         }),
-        map(({ events, hasMoreEvents }) => ({ events, hasMoreEvents, marketSlug })),
+        map(({ events, lookahead, hasMoreEvents }) => ({ events, lookahead, hasMoreEvents, marketSlug })),
       );
     }),
     withLatestFrom(this.store.select(marketStateSelectors.selectMarketSlug)),
     filter(([{ marketSlug }, currentMarketSlug]) => marketSlug === currentMarketSlug),
     // tap((events) => console.log('fetchEvents$', events)),
-    map(([{ events, hasMoreEvents }]) => dataStateActions.setEvents({ events, hasMoreEvents })),
+    map(([{ events, lookahead, hasMoreEvents }]) => dataStateActions.setEvents({ events, eventsLookahead: lookahead, hasMoreEvents })),
   ));
 
   clearEventsOnMarketSlugChange$ = createEffect(() => this.actions$.pipe(

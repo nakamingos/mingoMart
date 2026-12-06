@@ -45,6 +45,8 @@ export interface Collection {
 export interface DataState {
   usd: number | null;
   events: Event[] | null;
+  /** Events just past the loaded ones, so a bundle cut off by "View More" can be shown in full */
+  eventsLookahead: Event[];
   hasMoreEvents: boolean;
   userOpenBids: MarketItem[];
 

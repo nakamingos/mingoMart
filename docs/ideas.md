@@ -53,3 +53,18 @@ Two switches for the item grids (All, Listings, Auctions, Owned), remembered per
 - **Show prices:** hide or show the price line under each tile (listing price, current bid or
   reserve, and the USD value), for a cleaner view of just the art and item numbers.
 - **Spaced layout:** put gaps between the tiles instead of the current edge-to-edge grid.
+
+## Wallet activity on the Owned page
+
+A feed of one wallet's activity (what it bought, sold, listed, transferred) on its Owned page
+(`/curated/<collection>/market/owned?address=…`), above the grid.
+
+The site had one: `UserActivityComponent` (`app/components/user-activity/`). It was commented out,
+then taken off the page in Aug 2025 when the market header replaced that section (`5708be2`). The
+component is still in the code, unused, so bringing it back starts there.
+
+**Things to handle:**
+- Show a bundle's events (several items in one Emblem vault) together, like Recent Activity does
+  (`groupActivity` in `app/components/recent-activity/activity-groups.ts`).
+- Check its queries against today's events table (off-chain OpenSea events, venues) before reusing
+  them.

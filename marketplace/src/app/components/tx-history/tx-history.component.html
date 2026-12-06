@@ -21,7 +21,9 @@
               <td>
                 <div class="cell-inner type-label">
                   <app-venue-logo [venue]="event.venue" [withMingoMart]="true" />
-                  @if (event.type) {
+                  @if (event.bundle) {
+                    Bought Bundle
+                  } @else if (event.type) {
                     {{ eventLabels[event.type] }}
                   }
                 </div>
@@ -70,7 +72,7 @@
               <td>
                 <div class="cell-inner">
                   <a
-                    [href]="explorerUrl + '/tx/' + (event.txHash)"
+                    [href]="txUrl(event)"
                     target="_blank"
                     class="tx-link"
                     [title]="event.blockTimestamp | date">

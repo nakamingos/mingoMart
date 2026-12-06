@@ -185,7 +185,8 @@ export class DataService {
       map((res: any[]) => res.map((item: any) => {
         const ethscription = item.ethscription;
         // 'escrow' is set when an escrow contract holds the item for this address; 'listing' is
-        // that contract's venue's listing.
+        // that contract's venue's listing. 'wrap' is set when this address holds the wrapper of
+        // an item that's wrapped (e.g. in an Emblem vault); 'listing' is then its OpenSea listing.
         const isEscrowed =
           ethscription.ethscription.owner === environment.marketAddress
           && ethscription.ethscription.prevOwner === address;
@@ -193,10 +194,14 @@ export class DataService {
         const isAuctioned = ethscription.escrow?.venue === 'mingomart-auction';
         const escrowVenue = isAuctioned ? null : (ethscription.escrow?.venue ?? null);
         const venueListing = ethscription.listing ? ethscription.listing[0] : null;
+        const wrap: MarketItem['wrap'] = ethscription.wrap ?? null;
         return {
           ...ethscription.ethscription,
+          wrap,
           listing: isEscrowed ? venueListing : null,
-          externalListing: !isEscrowed && escrowVenue ? venueListing : null,
+          externalListing: !isEscrowed && (escrowVenue || wrap) && venueListing
+            ? { ...venueListing, bundleSize: wrap?.bundleSize }
+            : null,
           escrowVenue: isEscrowed ? null : escrowVenue,
           bid: ethscription.bid ? ethscription.bid[0] : null,
           auction: ethscription.auction ?? null,
@@ -364,6 +369,7 @@ export class DataService {
         });
         return result;
       }),
+      switchMap((events: Event[]) => from(this.addWrapTokens(events))),
       retry({
         count: 2,
         delay: (_err, retryCount) => timer(retryCount * 500),
@@ -385,6 +391,37 @@ export class DataService {
         switchMap(() => rpcFetch$)
       )
     );
+  }
+
+  /**
+   * Notes which wrapper tokens have held each item, on events that share their transaction (or
+   * OpenSea listing) with others, so Recent Activity can show a bundle's events together. If the
+   * lookup fails, the events show one by one.
+   */
+  private async addWrapTokens(events: Event[]): Promise<Event[]> {
+    const perTx = new Map<string, number>();
+    for (const event of events) if (event.txHash) perTx.set(event.txHash, (perTx.get(event.txHash) ?? 0) + 1);
+    const hashIds = [...new Set(events.filter((event) => (perTx.get(event.txHash) ?? 0) > 1).map((event) => event.hashId))];
+    if (!hashIds.length) return events;
+
+    const { data, error } = await supabase
+      .from('wrapped_ethscriptions' + this.suffix)
+      .select('hashId, wrapperContract, wrapperTokenId')
+      .in('hashId', hashIds);
+    if (error) {
+      console.warn('Failed to look up bundles in recent activity', error);
+      return events;
+    }
+
+    const tokensByItem = new Map<string, string[]>();
+    for (const row of data ?? []) {
+      const token = `${row.wrapperContract}:${row.wrapperTokenId}`;
+      tokensByItem.set(row.hashId, [...(tokensByItem.get(row.hashId) ?? []), token]);
+    }
+    return events.map((event) => {
+      const wrapTokens = (perTx.get(event.txHash) ?? 0) > 1 ? tokensByItem.get(event.hashId) : undefined;
+      return wrapTokens ? { ...event, wrapTokens } : event;
+    });
   }
 
   /**
@@ -424,12 +461,24 @@ export class DataService {
         ethscriptions${this.suffix}(tokenId,slug)
       `)
       .eq('hashId', hashId)
-      .order('blockTimestamp', { ascending: false });
+      .order('blockTimestamp', { ascending: false })
+      .order('txIndex', { ascending: false });
 
     return from(response).pipe(
       switchMap((res: any) => {
         if (!res.data.length) return this.fetchUnsupportedTokenEvents(hashId);
-        return of(res.data);
+        return from(this.addBundleSales(hashId, res.data)).pipe(
+          map((events) => {
+            // Newest first; within a transaction, the transfer a sale caused above the sale, so it
+            // reads as bought, then transferred (like Recent Activity)
+            const order = (tx: any) => [new Date(tx.blockTimestamp).getTime(), Number(tx.txIndex ?? -1), tx.type === 'HashBought' ? 1 : 0];
+            return [...events].sort((a: any, b: any) => {
+              const [ta, ia, sa] = order(a);
+              const [tb, ib, sb] = order(b);
+              return tb - ta || ib - ia || sa - sb || String(a.txId).localeCompare(String(b.txId));
+            });
+          }),
+        );
       }),
       map((data: any) => {
         return data.map((tx: any) => {
@@ -449,6 +498,61 @@ export class DataService {
         }) as (Event & { [key: string]: string })[];
       }),
     );
+  }
+
+  /**
+   * Marks sales of a bundle (several items in one Emblem vault) this item was in. A bundle sale is
+   * recorded once, on one of its items, so the others get a copy of it here, beside their vault
+   * transfer. If the lookup fails, the history shows as recorded.
+   */
+  private async addBundleSales(hashId: string, events: any[]): Promise<any[]> {
+    try {
+      const { data: wraps, error: wrapsError } = await supabase
+        .from('wrapped_ethscriptions' + this.suffix)
+        .select('wrapperContract, wrapperTokenId')
+        .eq('hashId', hashId);
+      if (wrapsError) throw wrapsError;
+      if (!wraps?.length) return events;
+
+      const mates = new Set<string>();
+      for (const wrap of wraps) {
+        const { data, error } = await supabase
+          .from('wrapped_ethscriptions' + this.suffix)
+          .select('hashId')
+          .eq('wrapperContract', wrap.wrapperContract)
+          .eq('wrapperTokenId', wrap.wrapperTokenId)
+          .neq('hashId', hashId);
+        if (error) throw error;
+        for (const row of data ?? []) mates.add(row.hashId);
+      }
+      if (!mates.size) return events;
+
+      const txHashes = [...new Set(events.filter((tx) => tx.blockNumber != null).map((tx) => tx.txHash))];
+      if (!txHashes.length) return events;
+      const { data: mateEvents, error } = await supabase
+        .from('events' + this.suffix)
+        .select('*')
+        .in('txHash', txHashes)
+        .in('hashId', [...mates]);
+      if (error) throw error;
+      if (!mateEvents?.length) return events;
+
+      const bundleTxs = new Set(mateEvents.map((tx: any) => tx.txHash));
+      const ownSales = new Set(events.filter((tx) => tx.type === 'HashBought').map((tx) => tx.txHash));
+      const details = events[0][`ethscriptions${this.suffix}`];
+      const copies = mateEvents
+        .filter((tx: any) => tx.type === 'HashBought' && !ownSales.has(tx.txHash))
+        .filter((tx: any, i: number, all: any[]) => all.findIndex((other) => other.txHash === tx.txHash) === i)
+        .map((tx: any) => ({ ...tx, hashId, txId: `${tx.txId}-bundle`, bundle: true, [`ethscriptions${this.suffix}`]: details }));
+
+      return [
+        ...events.map((tx) => tx.type === 'HashBought' && bundleTxs.has(tx.txHash) ? { ...tx, bundle: true } : tx),
+        ...copies,
+      ];
+    } catch (error) {
+      console.warn('Failed to look up bundle sales', { hashId, error });
+      return events;
+    }
   }
 
   /**
@@ -599,7 +703,7 @@ export class DataService {
         w.active && w.vaultAddress && w.vaultAddress === data?.owner
       );
       const wrap: MarketItem['wrap'] = wrapRow
-        ? { venue: wrapRow.wrapperVenue, owner: wrapRow.wrappedOwner ?? null, vaultAddress: wrapRow.vaultAddress }
+        ? { venue: wrapRow.wrapperVenue, owner: wrapRow.wrappedOwner ?? null, vaultAddress: wrapRow.vaultAddress, tokenId: wrapRow.wrapperTokenId, contract: wrapRow.wrapperContract }
         : null;
 
       delete data[`nfts${prefix}`];
@@ -622,7 +726,7 @@ export class DataService {
         *,
         collections${this.suffix}(singleName,slug,name,supply,hasBackgrounds),
         nfts${this.suffix}(hashId,tokenId,owner),
-        wrapped_ethscriptions${this.suffix}(wrapperVenue,vaultAddress,wrappedOwner,active)
+        wrapped_ethscriptions${this.suffix}(wrapperVenue,wrapperContract,wrapperTokenId,vaultAddress,wrappedOwner,active)
       `)
       .eq('hashId', hashId)
       .limit(1);
@@ -638,13 +742,15 @@ export class DataService {
         from(this.getListingFromHashId(marketItem.hashId, marketItem.prevOwner)),
         this.checkConsensus([marketItem]),
         from(this.getExternalListing(marketItem)),
+        from(this.getWrapBundleSize(marketItem.wrap)),
       ])),
-      map(([[marketItem], listing, [consensus], externalListing]) => ({
+      map(([[marketItem], listing, [consensus], externalListing, bundleSize]) => ({
         ...consensus,
         ...marketItem,
+        wrap: marketItem.wrap ? { ...marketItem.wrap, bundleSize } : marketItem.wrap,
         // Make sure the listing is from the previous owner and the item is escrowed.
         listing: (listing?.listedBy.toLowerCase() === marketItem.prevOwner?.toLowerCase() && marketItem.owner === environment.marketAddress) ? listing : null,
-        externalListing,
+        externalListing: externalListing ? { ...externalListing, bundleSize } : null,
       })),
     );
 
@@ -815,17 +921,34 @@ export class DataService {
     return venues;
   }
 
+  /** How many items the wrapper token holding this item has right now (a vault can hold several) */
+  async getWrapBundleSize(wrap: MarketItem['wrap']): Promise<number | undefined> {
+    if (!wrap?.tokenId || !wrap.contract) return undefined;
+    const { data, error } = await supabase.rpc('wrapped_bundle_size' + this.suffix, {
+      p_wrapper_contract: wrap.contract,
+      p_wrapper_token_id: wrap.tokenId,
+    });
+    if (error) {
+      console.warn('Failed to fetch bundle size', { wrap, error });
+      return undefined;
+    }
+    return Number(data) || undefined;
+  }
+
   /**
-   * The public listing, by the depositor, at the other market holding `item` (if any).
+   * The item's public listing at another market (if any): by the depositor, at the market holding
+   * it in escrow, or for a wrapped item, by the wrapper's holder on OpenSea.
    */
   async getExternalListing(item: MarketItem): Promise<ExternalListing | null> {
-    if (!item.escrowVenue || !item.prevOwner) return null;
+    const venue = item.escrowVenue ?? (item.wrap?.owner ? 'opensea' : null);
+    const seller = item.escrowVenue ? item.prevOwner : item.wrap?.owner;
+    if (!venue || !seller) return null;
     const { data, error } = await supabase
       .from('listings' + this.suffix)
       .select('venue, createdAt, minValue')
       .eq('hashId', item.hashId)
-      .eq('venue', item.escrowVenue)
-      .eq('listedBy', item.prevOwner.toLowerCase())
+      .eq('venue', venue)
+      .eq('listedBy', seller.toLowerCase())
       .eq('toAddress', '0x0000000000000000000000000000000000000000')
       .limit(1);
     if (error) {
