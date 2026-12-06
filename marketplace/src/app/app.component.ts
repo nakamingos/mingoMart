@@ -12,6 +12,7 @@ import { FooterComponent } from '@/components/footer/footer.component';
 import { MenuComponent } from '@/components/menu/menu.component';
 import { NotificationsComponent } from '@/components/notifications/notifications.component';
 import { StatusBarComponent } from '@/components/status-bar/status-bar.component';
+import { EtchWithdrawalComponent } from '@/components/etch-withdrawal/etch-withdrawal.component';
 
 import { Web3Service } from '@/services/web3.service';
 import { DataService } from '@/services/data.service';
@@ -38,7 +39,8 @@ import { environment } from '@environments/environment';
     HeaderComponent,
     FooterComponent,
     NotificationsComponent,
-    StatusBarComponent
+    StatusBarComponent,
+    EtchWithdrawalComponent
 ],
   selector: 'app-root',
   templateUrl: './app.component.html',

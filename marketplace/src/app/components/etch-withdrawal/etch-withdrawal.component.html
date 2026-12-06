@@ -1,0 +1,44 @@
+@if (visible()) {
+  <div class="withdrawal-wrapper">
+    <button class="dismiss" (click)="close()" aria-label="Dismiss">x</button>
+
+    @if (transactionComplete()) {
+      <p>Your ethscriptions are back in your wallet.</p>
+    } @else {
+      <p>
+        Etch Market has closed, but its contract still holds
+        <span>{{ escrowedIds().length }}</span> of your ethscriptions.
+        Withdraw them back to your wallet.
+      </p>
+    }
+
+    @if (transactionPending()) {
+      <button class="disabled">
+        Withdrawing{{ progress() ? ' ' + progress()!.current + ' of ' + progress()!.total : '' }}...
+      </button>
+    } @else if (transactionComplete()) {
+      <button class="disabled">
+        Withdraw Complete
+      </button>
+    } @else {
+      <button (click)="withdraw()">
+        Withdraw {{ escrowedIds().length === 1 ? '' : 'All' }}
+      </button>
+    }
+
+    @if (transactionError()) {
+      <span class="error">{{ transactionError() }}</span>
+    } @else if (transactionHash()) {
+      <span>Transaction Hash: <a href="https://etherscan.io/tx/{{ transactionHash() }}" target="_blank" rel="noopener">
+        <app-address
+          [address]="transactionHash()"
+        />
+      </a></span>
+    } @else {
+      <span>
+        {{ transactionCount() === 1 ? 'One transaction' : transactionCount() + ' transactions' }} from your wallet.
+        Etch's site doesn't need to be online.
+      </span>
+    }
+  </div>
+}
