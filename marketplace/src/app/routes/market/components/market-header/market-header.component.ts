@@ -14,6 +14,7 @@ import { Collection } from '@/models/data.state';
 import { MarketItem } from '@/models/db';
 
 import { WalletAddressDirective } from '@/directives/wallet-address.directive';
+import { AddressVenueLogoComponent } from '@/components/address-venue-logo/address-venue-logo.component';
 
 import { ChatService } from '@/services/chat.service';
 
@@ -29,6 +30,7 @@ import { environment } from '@environments/environment';
 
     RouterModule,
     WalletAddressDirective,
+    AddressVenueLogoComponent,
   ],
   selector: 'app-market-header',
   templateUrl: './market-header.component.html',

@@ -10,6 +10,7 @@ import { TimeagoModule } from 'ngx-timeago';
 
 import { FitDropdownDirective } from '@/directives/fit-dropdown.directive';
 import { WalletAddressDirective } from '@/directives/wallet-address.directive';
+import { AddressVenueLogoComponent } from '@/components/address-venue-logo/address-venue-logo.component';
 
 import { DataService } from '@/services/data.service';
 
@@ -41,6 +42,7 @@ import { normalizeDefaultBackground } from '@/constants/background-color';
 
     FitDropdownDirective,
     WalletAddressDirective,
+    AddressVenueLogoComponent,
     WeiToEthPipe,
   ],
   selector: 'app-recent-activity',

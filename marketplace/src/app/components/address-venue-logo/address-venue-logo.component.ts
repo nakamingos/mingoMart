@@ -19,7 +19,14 @@ import { VenueLogoComponent } from '@/components/venue-logo/venue-logo.component
   `,
   styles: `
     :host { display: contents; }
-    app-venue-logo { margin-left: .8rem; }
+    /* Sized to the text around it: a table cell, a sentence or the footer */
+    app-venue-logo {
+      display: inline-block;
+      width: 1.1em;
+      height: 1.1em;
+      margin-left: .5em;
+      vertical-align: -.15em;
+    }
   `,
   changeDetection: ChangeDetectionStrategy.Eager,
 })

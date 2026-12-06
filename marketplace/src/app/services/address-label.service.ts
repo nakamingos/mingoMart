@@ -76,15 +76,15 @@ export class AddressLabelService {
   }
 
   /**
-   * What to show for `address`: its name if it isn't a person's wallet, otherwise its ENS name
-   * (when `ens`), otherwise the short form 0x123…12345.
+   * What to show for `address`: its name if it isn't a person's wallet (unless `labels` is off),
+   * otherwise its ENS name (when `ens`), otherwise the short form 0x123…12345.
    */
-  async getDisplayName(address: string, ens = true): Promise<string> {
+  async getDisplayName(address: string, ens = true, labels = true): Promise<string> {
     const short = address.slice(0, 5) + '...' + address.slice(-5);
     if (!ADDRESS_RE.test(address.toLowerCase())) return short; // e.g. a transaction hash
     const [label, ensName] = await Promise.all([
-      this.getLabel(address),
-      ens && !this.getFixedLabel(address) ? this.web3Svc.getEnsFromAddress(address) : Promise.resolve(null),
+      labels ? this.getLabel(address) : Promise.resolve(null),
+      ens && !(labels && this.getFixedLabel(address)) ? this.web3Svc.getEnsFromAddress(address) : Promise.resolve(null),
     ]);
     return label || ensName || short;
   }

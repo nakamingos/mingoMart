@@ -8,6 +8,7 @@ import { MarketItem } from '@/models/db';
 import { GlobalState } from '@/models/global-state';
 
 import { WalletAddressDirective } from '@/directives/wallet-address.directive';
+import { AddressVenueLogoComponent } from '@/components/address-venue-logo/address-venue-logo.component';
 
 import { FormatCashPipe } from '@/pipes/format-cash.pipe';
 import { WeiToEthPipe } from '@/pipes/wei-to-eth.pipe';
@@ -24,6 +25,7 @@ import { getExternalEscrowByVenue } from '@/constants/escrow-venues';
     RouterModule,
 
     WalletAddressDirective,
+    AddressVenueLogoComponent,
 
     WeiToEthPipe,
     FormatCashPipe,

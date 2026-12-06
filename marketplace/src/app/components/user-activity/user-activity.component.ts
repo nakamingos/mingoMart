@@ -9,6 +9,7 @@ import { LazyImageModule } from '@/modules/lazy-image.module';
 import { switchMap } from 'rxjs';
 
 import { WalletAddressDirective } from '@/directives/wallet-address.directive';
+import { AddressVenueLogoComponent } from '@/components/address-venue-logo/address-venue-logo.component';
 
 import { DataService } from '@/services/data.service';
 
@@ -29,6 +30,7 @@ import * as dataStateSelectors from '@/state/data/data-state.selectors';
     TimeagoModule,
 
     WalletAddressDirective,
+    AddressVenueLogoComponent,
 
     WeiToEthPipe,
   ],

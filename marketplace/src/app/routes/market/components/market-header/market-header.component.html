@@ -12,6 +12,7 @@
         <a [href]="env.explorerUrl + '/address/' + address" target="_blank">
           <app-address [address]="address" class="highlight" />
         </a>
+        <app-address-venue-logo [address]="address" />
 
         @if (
           ((address | lowercase) !== (walletAddress$ | async)) &&

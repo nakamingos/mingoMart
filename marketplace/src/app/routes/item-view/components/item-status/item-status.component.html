@@ -1,12 +1,12 @@
 @if (item().isEscrowed) {
   <!-- Owner -->
   @if (item().prevOwner; as owner) {
-    <p i18n>This {{ item().collection?.singleName }} is held in <a [routerLink]="['/', 'curated', item().slug, 'market', 'owned']" [queryParams]="{ address: escrowAddress }">escrow</a> for <a [routerLink]="['/', 'curated', item().slug, 'market', 'owned']" [queryParams]="{ address: owner }"><app-address [address]="owner" /></a>.</p>
+    <p i18n>This {{ item().collection?.singleName }} is held in <a [routerLink]="['/', 'curated', item().slug, 'market', 'owned']" [queryParams]="{ address: escrowAddress }">escrow</a> for <a [routerLink]="['/', 'curated', item().slug, 'market', 'owned']" [queryParams]="{ address: owner }"><app-address [address]="owner" /></a><app-address-venue-logo [address]="owner" />.</p>
   }
 } @else if (item().escrowVenue) {
   <!-- Held by another market for its depositor -->
   @if (item().prevOwner; as owner) {
-    <p i18n>This {{ item().collection?.singleName }} is held in {{ venueLabel(item().escrowVenue) }}'s escrow for <a [routerLink]="['/', 'curated', item().slug, 'market', 'owned']" [queryParams]="{ address: owner }"><app-address [address]="owner" /></a>.</p>
+    <p i18n>This {{ item().collection?.singleName }} is held in {{ venueLabel(item().escrowVenue) }}'s escrow for <a [routerLink]="['/', 'curated', item().slug, 'market', 'owned']" [queryParams]="{ address: owner }"><app-address [address]="owner" /></a><app-address-venue-logo [address]="owner" />.</p>
   }
   @if (venueEscrow(item().escrowVenue)?.note; as note) {
     <p>{{ note }}</p>
@@ -19,23 +19,23 @@
 
   <!-- NFT info -->
   @if (item().nft; as nft) {
-    <p i18n>This {{ item().collection?.singleName }} is owned by <a [routerLink]="['/', 'curated', item().slug, 'market', 'owned']" [queryParams]="{ address: nft.owner}"><app-address [address]="nft.owner" /></a>.</p>
+    <p i18n>This {{ item().collection?.singleName }} is owned by <a [routerLink]="['/', 'curated', item().slug, 'market', 'owned']" [queryParams]="{ address: nft.owner}"><app-address [address]="nft.owner" /></a><app-address-venue-logo [address]="nft.owner" />.</p>
   }
 } @else if (item().isAuctioned) {
   @if (item().prevOwner; as prevOwner) {
-    <p i18n>This {{ item().collection?.singleName }} is being auctioned by <a [routerLink]="['/', 'curated', item().slug, 'market', 'owned']" [queryParams]="{ address: prevOwner }"><app-address [address]="prevOwner" /></a>.</p>
+    <p i18n>This {{ item().collection?.singleName }} is being auctioned by <a [routerLink]="['/', 'curated', item().slug, 'market', 'owned']" [queryParams]="{ address: prevOwner }"><app-address [address]="prevOwner" /></a><app-address-venue-logo [address]="prevOwner" />.</p>
   }
 } @else if (item().wrap; as wrap) {
   <!-- Wrapped: the item sits in the vault, and whoever holds the wrapper token owns it -->
   @if (wrap.owner; as owner) {
-    <p i18n>This {{ item().collection?.singleName }} is wrapped in {{ venueLabel(wrap.venue) }}, owned by <a [routerLink]="['/', 'curated', item().slug, 'market', 'owned']" [queryParams]="{ address: owner }"><app-address [address]="owner" /></a>.</p>
+    <p i18n>This {{ item().collection?.singleName }} is wrapped in {{ venueLabel(wrap.venue) }}, owned by <a [routerLink]="['/', 'curated', item().slug, 'market', 'owned']" [queryParams]="{ address: owner }"><app-address [address]="owner" /></a><app-address-venue-logo [address]="owner" />.</p>
   } @else {
     <p i18n>This {{ item().collection?.singleName }} is wrapped in {{ venueLabel(wrap.venue) }}.</p>
   }
 } @else {
   <!-- Owner -->
   @if (item().owner; as owner) {
-    <p i18n>This {{ item().collection?.singleName }} is owned by <a [routerLink]="['/', 'curated', item().slug, 'market', 'owned']" [queryParams]="{ address: owner }"><app-address [address]="owner" /></a>.</p>
+    <p i18n>This {{ item().collection?.singleName }} is owned by <a [routerLink]="['/', 'curated', item().slug, 'market', 'owned']" [queryParams]="{ address: owner }"><app-address [address]="owner" /></a><app-address-venue-logo [address]="owner" />.</p>
   }
 }
 

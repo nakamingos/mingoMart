@@ -67,12 +67,14 @@
               )
             ) {
               <app-address [address]="event.to" />
+              <app-address-venue-logo [address]="event.to" />
             } @else if (
               event.type === 'bridgeOut' ||
               event.type === 'AuctionCreated' ||
               event.type === 'unwrapped'
             ) {
               <app-address [address]="event.from" />
+              <app-address-venue-logo [address]="event.from" />
             }
 
             @if (
