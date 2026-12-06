@@ -1,7 +1,6 @@
 import { Directive, ElementRef, HostListener, input, effect, untracked, output } from '@angular/core';
 
-import { Web3Service } from '@/services/web3.service';
-import { environment } from '@environments/environment';
+import { AddressLabelService } from '@/services/address-label.service';
 
 @Directive({
   standalone: true,
@@ -17,7 +16,7 @@ export class WalletAddressDirective {
 
   constructor(
     private el: ElementRef,
-    public web3Svc: Web3Service
+    private addressLabelSvc: AddressLabelService,
   ) {
     effect(() => {
       const address = this.address();
@@ -32,26 +31,25 @@ export class WalletAddressDirective {
     this.clicked.emit();
   }
 
+  /**
+   * Shows the short address at once, then a better name when there is one: a market's or vault's
+   * name (see AddressLabelService), otherwise the ENS name. Also used for transaction hashes, which
+   * just stay short.
+   */
   async setAddress(address: string, ens: boolean) {
     const el = this.el.nativeElement as HTMLElement;
 
-    if (address === environment.agent.address) {
-      el.innerText = environment.agent.name;
+    const fixed = this.addressLabelSvc.getFixedLabel(address);
+    if (fixed) {
+      el.innerText = fixed;
       return;
     }
 
     el.innerText = address.slice(0, 5) + '...' + address.slice(-5);
 
-    if (ens) {
-      const ens = await this.getEns(address);
-      if (ens) el.innerText = ens;
-    }
-  }
-
-  async getEns(address: string): Promise<string | null> {
-    const ens = await this.web3Svc.getEnsFromAddress(address);
-    if (!ens) return null;
-    return ens;
+    const name = await this.addressLabelSvc.getDisplayName(address, ens);
+    // The address may have changed while we waited
+    if (this.address() === address) el.innerText = name;
   }
 
   async copyToClipboard(): Promise<void> {

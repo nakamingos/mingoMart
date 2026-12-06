@@ -25,6 +25,13 @@
   @if (item().prevOwner; as prevOwner) {
     <p i18n>This {{ item().collection?.singleName }} is being auctioned by <a [routerLink]="['/', 'curated', item().slug, 'market', 'owned']" [queryParams]="{ address: prevOwner }"><app-address [address]="prevOwner" /></a>.</p>
   }
+} @else if (item().wrap; as wrap) {
+  <!-- Wrapped: the item sits in the vault, and whoever holds the wrapper token owns it -->
+  @if (wrap.owner; as owner) {
+    <p i18n>This {{ item().collection?.singleName }} is wrapped in {{ venueLabel(wrap.venue) }}, owned by <a [routerLink]="['/', 'curated', item().slug, 'market', 'owned']" [queryParams]="{ address: owner }"><app-address [address]="owner" /></a>.</p>
+  } @else {
+    <p i18n>This {{ item().collection?.singleName }} is wrapped in {{ venueLabel(wrap.venue) }}.</p>
+  }
 } @else {
   <!-- Owner -->
   @if (item().owner; as owner) {

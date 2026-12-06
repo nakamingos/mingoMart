@@ -45,6 +45,13 @@ export interface MarketItem {
     tokenId: number
   }
 
+  /** Wrapped by another venue (e.g. Emblem Vault): the item sits at vaultAddress, and owner holds the wrapper token. */
+  wrap?: {
+    venue: EventVenue
+    owner: string | null
+    vaultAddress: string
+  } | null
+
   loading: boolean
 }
 

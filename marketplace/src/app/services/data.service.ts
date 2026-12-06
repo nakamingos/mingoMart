@@ -11,7 +11,7 @@ import { Observable, of, from, forkJoin, firstValueFrom, EMPTY, timer, merge, fi
 import { Web3Service } from '@/services/web3.service';
 import { AttributesService } from '@/services/attributes.service';
 
-import { EventType, GlobalConfig, GlobalState } from '@/models/global-state';
+import { EventType, EventVenue, GlobalConfig, GlobalState } from '@/models/global-state';
 import { Event, ExternalListing, Listing, MarketItem } from '@/models/db';
 import { getExternalEscrow } from '@/constants/escrow-venues';
 import { MarketState } from '@/models/market.state';
@@ -594,10 +594,19 @@ export class DataService {
       const nft = data[`nfts${prefix}`]?.[0];
       if (nft) delete nft?.hashId;
 
+      // Wrapped (e.g. in an Emblem vault): only while the item is still at its vault's address
+      const wrapRow = (data[`wrapped_ethscriptions${prefix}`] ?? []).find((w: any) =>
+        w.active && w.vaultAddress && w.vaultAddress === data?.owner
+      );
+      const wrap: MarketItem['wrap'] = wrapRow
+        ? { venue: wrapRow.wrapperVenue, owner: wrapRow.wrappedOwner ?? null, vaultAddress: wrapRow.vaultAddress }
+        : null;
+
       delete data[`nfts${prefix}`];
       delete data[`collections${prefix}`];
+      delete data[`wrapped_ethscriptions${prefix}`];
 
-      const item = { ...data, collection, collectionName, nft } as MarketItem;
+      const item = { ...data, collection, collectionName, nft, wrap } as MarketItem;
       item.isEscrowed = data?.owner === environment.marketAddress;
       item.escrowVenue = getExternalEscrow(data?.owner)?.venue ?? null;
       item.isBridged = data?.owner === environment.bridgeAddress;
@@ -612,7 +621,8 @@ export class DataService {
       .select(`
         *,
         collections${this.suffix}(singleName,slug,name,supply,hasBackgrounds),
-        nfts${this.suffix}(hashId,tokenId,owner)
+        nfts${this.suffix}(hashId,tokenId,owner),
+        wrapped_ethscriptions${this.suffix}(wrapperVenue,vaultAddress,wrappedOwner,active)
       `)
       .eq('hashId', hashId)
       .limit(1);
@@ -789,6 +799,22 @@ export class DataService {
    * Gets listing data for a token
    * @param hashId Token hash ID
    */
+  /**
+   * Which of `addresses` (lowercase) are wrapper vaults, e.g. Emblem's: each wrapped item has its
+   * own vault address. Returns address → the wrapper's venue.
+   */
+  async fetchVaultVenues(addresses: string[]): Promise<Map<string, EventVenue>> {
+    const venues = new Map<string, EventVenue>();
+    if (!addresses.length) return venues;
+    const { data, error } = await supabase
+      .from('wrapped_ethscriptions' + this.suffix)
+      .select('vaultAddress, wrapperVenue')
+      .in('vaultAddress', addresses);
+    if (error) throw error;
+    for (const row of data ?? []) venues.set(row.vaultAddress, row.wrapperVenue as EventVenue);
+    return venues;
+  }
+
   /**
    * The public listing, by the depositor, at the other market holding `item` (if any).
    */
