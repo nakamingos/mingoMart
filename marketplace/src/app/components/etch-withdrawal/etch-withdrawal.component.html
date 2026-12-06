@@ -6,8 +6,13 @@
       <p>Your ethscriptions are back in your wallet.</p>
     } @else {
       <p>
-        Etch Market has closed, but its contract still holds
-        <span>{{ escrowedIds().length }}</span> of your ethscriptions.
+        @if (heldAt().length > 1) {
+          {{ venueNames() }} have closed their markets, but their contracts still hold
+          <span>{{ itemCount() }}</span> of your ethscriptions ({{ breakdown() }}).
+        } @else {
+          {{ venueNames() }} has closed its market, but its contract still holds
+          <span>{{ itemCount() }}</span> of your ethscriptions.
+        }
         Withdraw them back to your wallet.
       </p>
     }
@@ -22,7 +27,7 @@
       </button>
     } @else {
       <button (click)="withdraw()">
-        Withdraw {{ escrowedIds().length === 1 ? '' : 'All' }}
+        Withdraw {{ itemCount() === 1 ? '' : 'All' }}
       </button>
     }
 

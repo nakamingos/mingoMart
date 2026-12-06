@@ -514,6 +514,27 @@ export class Web3Service {
   }
 
   /**
+   * The hashIds among `hashIds` that `depositor` can withdraw from `venue`. ethscriptions.com keeps
+   * its own record of each deposit and refuses withdrawals it has no record of (an item that
+   * reached it some other way); the other venues don't keep one, so all of them are returned.
+   */
+  async filterVenueDepositsOnRecord(venue: ExternalEscrowVenue, depositor: string, hashIds: string[]): Promise<string[]> {
+    if (venue !== 'ethscriptions-market' || !hashIds.length) return hashIds;
+    const escrow = getExternalEscrowByVenue(venue);
+    if (!escrow) return [];
+    const results = await multicall(this.l1Client, {
+      contracts: hashIds.map((hashId) => ({
+        address: escrow.address,
+        abi: ethscriptionsMarketAbi,
+        functionName: 'userEthscriptionPossiblyStored',
+        args: [depositor as `0x${string}`, hashId as `0x${string}`],
+      })),
+    });
+    // A failed read keeps the item: the wallet's simulation still stops a withdrawal that would fail
+    return hashIds.filter((_, i) => results[i].status !== 'success' || results[i].result === true);
+  }
+
+  /**
    * Withdraws items the connected wallet deposited at another market, in one transaction when
    * the venue supports batches. All hashIds must be held by that venue for this wallet: Etch's
    * contract cannot check this itself, so callers only offer it for the item's previous owner.

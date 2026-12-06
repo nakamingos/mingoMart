@@ -37,4 +37,5 @@ export const etchMarketAbi = parseAbi([
 export const ethscriptionsMarketAbi = parseAbi([
   'function withdrawEthscription(bytes32 ethscriptionId)',
   'function featureIsEnabled(string feature) view returns (bool)',
+  'function userEthscriptionPossiblyStored(address owner, bytes32 ethscriptionId) view returns (bool)',
 ]);
