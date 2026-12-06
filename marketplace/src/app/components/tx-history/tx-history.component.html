@@ -20,7 +20,7 @@
 
               <td>
                 <div class="cell-inner type-label">
-                  <app-venue-logo [venue]="event.venue" />
+                  <app-venue-logo [venue]="event.venue" [withMingoMart]="true" />
                   @if (event.type) {
                     {{ eventLabels[event.type] }}
                   }
@@ -33,6 +33,7 @@
                     <a [routerLink]="['/', 'curated', event.slug, 'market', 'owned']" [queryParams]="{ address: event.from }">
                       <app-address [address]="event.from" />
                     </a>
+                    <app-address-venue-logo [address]="event.from" />
                   } @else {
                     <ng-template [ngTemplateOutlet]="placeholderCell" />
                   }
@@ -45,6 +46,7 @@
                     <a [routerLink]="['/', 'curated', event.slug, 'market', 'owned']" [queryParams]="{ address: event.to }">
                       <app-address [address]="event.to" />
                     </a>
+                    <app-address-venue-logo [address]="event.to" />
                   } @else {
                     <ng-template [ngTemplateOutlet]="placeholderCell" />
                   }

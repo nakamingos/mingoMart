@@ -17,6 +17,7 @@ import { DataService } from '@/services/data.service';
 
 import { EventType, GlobalState } from '@/models/global-state';
 import { VenueLogoComponent } from '@/components/venue-logo/venue-logo.component';
+import { AddressVenueLogoComponent } from '@/components/address-venue-logo/address-venue-logo.component';
 import { MarketItem } from '@/models/db';
 
 import { environment } from '@environments/environment';
@@ -34,6 +35,7 @@ type EventLabels = {
     LazyImageModule,
 
     VenueLogoComponent,
+    AddressVenueLogoComponent,
 
     WalletAddressDirective,
 

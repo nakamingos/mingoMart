@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 
 import { EventVenue } from '@/models/global-state';
-import { getEventVenueLabel, getEventVenueLogo } from '@/constants/event-venues';
+import { getEventVenueLabel, getEventVenueLogo, getVenueLogoWithMingoMart } from '@/constants/event-venues';
 
 /**
  * A market's logo, with its name as the tooltip. Takes the same space, but stays empty, if there
@@ -24,8 +24,10 @@ import { getEventVenueLabel, getEventVenueLogo } from '@/constants/event-venues'
 export class VenueLogoComponent {
 
   venue = input<EventVenue | null>();
+  /** Show Mingo Mart's own logo too (Recent Activity leaves it out) */
+  withMingoMart = input(false);
 
-  logo = computed(() => getEventVenueLogo(this.venue()));
+  logo = computed(() => this.withMingoMart() ? getVenueLogoWithMingoMart(this.venue()) : getEventVenueLogo(this.venue()));
   label = computed(() => this.logo() ? getEventVenueLabel(this.venue()) : null);
   backgroundImage = computed(() => this.logo() ? `url("${this.logo()}")` : null);
 }

@@ -35,3 +35,15 @@ export function getEventVenueLogo(venue?: EventVenue | null): string | null {
   if (!venue) return null;
   return eventVenueLogos[venue] || null;
 }
+
+/**
+ * Mingo Mart's own logo. Not in eventVenueLogos: Recent Activity shows no logo on Mingo Mart's
+ * events. Transaction History and addresses use it (getVenueLogoWithMingoMart).
+ */
+const MINGO_MART_LOGO = '/venues/mingomart.svg';
+
+/** A venue's logo, Mingo Mart's own included */
+export function getVenueLogoWithMingoMart(venue?: EventVenue | null): string | null {
+  if (venue === 'mingomart-market' || venue === 'mingomart-auction') return MINGO_MART_LOGO;
+  return getEventVenueLogo(venue);
+}

@@ -23,11 +23,13 @@ const BATCH_SIZE = 100;
 })
 export class AddressLabelService {
 
-  /** Known contracts, by lowercase address */
+  /** Known contracts' names, by lowercase address */
   private readonly fixed = new Map<string, string>();
-  /** Emblem vault lookups, cached for the session */
-  private readonly vaults = new Map<string, Promise<string | null>>();
-  private queue = new Map<string, (label: string | null) => void>();
+  /** Known contracts' venues, by lowercase address */
+  private readonly fixedVenues = new Map<string, EventVenue>();
+  /** Vault lookups (e.g. Emblem's), cached for the session */
+  private readonly vaults = new Map<string, Promise<EventVenue | null>>();
+  private queue = new Map<string, (venue: EventVenue | null) => void>();
   private flushTimer: ReturnType<typeof setTimeout> | null = null;
 
   constructor(
@@ -36,7 +38,9 @@ export class AddressLabelService {
   ) {
     const add = (address: string | undefined, venue: EventVenue) => {
       const key = address?.toLowerCase();
-      if (key && ADDRESS_RE.test(key) && !/^0x0{40}$/.test(key)) this.fixed.set(key, getEventVenueLabel(venue)!);
+      if (!key || !ADDRESS_RE.test(key) || /^0x0{40}$/.test(key)) return;
+      this.fixed.set(key, getEventVenueLabel(venue)!);
+      this.fixedVenues.set(key, venue);
     };
     for (const escrow of externalEscrows) add(escrow.address, escrow.venue);
     add(environment.marketAddress, 'mingomart-market');
@@ -51,18 +55,24 @@ export class AddressLabelService {
 
   /** The name for `address` if it isn't a person's wallet: a known contract or an Emblem vault */
   async getLabel(address: string): Promise<string | null> {
+    const fixed = address && this.getFixedLabel(address);
+    if (fixed) return fixed;
+    return getEventVenueLabel(await this.getVenue(address));
+  }
+
+  /** The market or wrapper `address` belongs to, if it's one of their contracts or vaults */
+  async getVenue(address: string): Promise<EventVenue | null> {
     const key = address?.toLowerCase();
     if (!key || !ADDRESS_RE.test(key)) return null;
-    const fixed = this.fixed.get(key);
-    if (fixed) return fixed;
+    if (this.fixed.has(key)) return this.fixedVenues.get(key) ?? null;
 
-    let label = this.vaults.get(key);
-    if (!label) {
-      label = new Promise<string | null>((resolve) => this.queue.set(key, resolve));
-      this.vaults.set(key, label);
+    let venue = this.vaults.get(key);
+    if (!venue) {
+      venue = new Promise<EventVenue | null>((resolve) => this.queue.set(key, resolve));
+      this.vaults.set(key, venue);
       this.scheduleFlush();
     }
-    return label;
+    return venue;
   }
 
   /**
@@ -92,10 +102,7 @@ export class AddressLabelService {
 
     try {
       const vaults = await this.dataSvc.fetchVaultVenues(batch.map(([address]) => address));
-      for (const [address, resolve] of batch) {
-        const venue = vaults.get(address);
-        resolve(venue ? getEventVenueLabel(venue) : null);
-      }
+      for (const [address, resolve] of batch) resolve(vaults.get(address) ?? null);
     } catch (error) {
       console.warn('Vault address lookup failed', error);
       for (const [address, resolve] of batch) {
