@@ -26,6 +26,8 @@ SKIP = {'NODE_ENV', 'NETWORK', 'PORT', 'REDIS_HOST', 'REDIS_PORT', 'ALLOWED_ORIG
         'SUPABASE_URL', 'SUPABASE_SERVICE_ROLE', 'SUPABASE_URL_PROD', 'SUPABASE_SERVICE_ROLE_PROD'}
 # Only used by local scripts, not the indexer
 SCRIPT_ONLY = {'ETHERSCAN_API_KEY', 'ETHSCRIPTIONS_API_BASE_URL'}
+# Jobs only the live server runs (a local indexer leaves them off)
+SERVER_ONLY = {'OPENSEA_LISTINGS': '1'}
 
 
 def read_env(path):
@@ -55,7 +57,7 @@ def main():
 
     out = {}
     for key, value in network.items():
-        if key not in SKIP and key not in SCRIPT_ONLY and key not in FEATURES:
+        if key not in SKIP and key not in SCRIPT_ONLY and key not in FEATURES and key not in SERVER_ONLY:
             out[key] = value
     for key in FEATURES:
         if key in network or key in base:
@@ -68,6 +70,7 @@ def main():
     out.update({'SUPABASE_URL_PROD': url, 'SUPABASE_SERVICE_ROLE_PROD': role,
                 'SUPABASE_URL': url, 'SUPABASE_SERVICE_ROLE': role,
                 'ALLOWED_ORIGINS': SITE_ORIGIN})
+    out.update(SERVER_ONLY)
 
     bad = [k for k, v in out.items() if '\n' in v]
     if bad:
