@@ -17,6 +17,10 @@ export const validationSchema = Joi.object({
   TELEGRAM: Joi.number().valid(0, 1).default(0),
   TX_POOL: Joi.number().valid(0, 1).default(0),
   MINT: Joi.number().valid(0, 1).default(0),
+  // OpenSea listings of Emblem-wrapped items (needs OPENSEA_API_KEY; mainnet only). Only the live indexer turns it on.
+  OPENSEA_LISTINGS: Joi.number().valid(0, 1).default(0),
+  OPENSEA_API_KEY: Joi.string().optional(),
+  OPENSEA_SYNC_MINUTES: Joi.number().min(1).default(5),
 
   // Supabase
   SUPABASE_URL: Joi.string().required(),
@@ -118,6 +122,7 @@ export default registerAs('app', (): AppConfig => {
       telegram: Number(process.env.TELEGRAM) || 0,
       txPool: Number(process.env.TX_POOL) || 0,
       mint: Number(process.env.MINT) || 0,
+      openseaListings: Number(process.env.OPENSEA_LISTINGS) || 0,
     },
 
     chain: {
@@ -187,6 +192,11 @@ export default registerAs('app', (): AppConfig => {
     api: {
       publicKey: process.env.API_PUBLIC_KEY,
       privateKey: process.env.API_PRIVATE_KEY,
+    },
+
+    opensea: {
+      apiKey: process.env.OPENSEA_API_KEY || null,
+      syncMinutes: Number(process.env.OPENSEA_SYNC_MINUTES) || 5,
     },
   };
 

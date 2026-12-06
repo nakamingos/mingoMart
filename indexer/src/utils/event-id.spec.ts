@@ -16,6 +16,11 @@ describe('event IDs', () => {
     expect(new Set(ids).size).toBe(4);
   });
 
+  it('are the same whether the log index is a number or hex text', () => {
+    expect(getLogEventId(txn, '0x42' as any, ITEM)).toBe(getLogEventId(txn, 66, ITEM));
+    expect(getLogEventId(txn, BigInt(66), ITEM)).toBe(getLogEventId(txn, 66, ITEM));
+  });
+
   it('sort in log order', () => {
     const ids = [1000, 9, 298].map((logIndex) => getLogEventId(txn, logIndex, ITEM));
     expect([...ids].sort()).toEqual([ids[1], ids[2], ids[0]]);

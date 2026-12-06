@@ -206,6 +206,117 @@ export class StorageService {
    */
   async updateListing() {}
 
+  /** Every listing a venue has (e.g. 'opensea', whose listings are synced from its API) */
+  async getListingsByVenue(venue: db.EventVenue): Promise<db.Listing[]> {
+    const { data, error } = await this.supabase
+      .from('listings' + this.suffix)
+      .select('*')
+      .eq('venue', venue);
+    if (error) throw error;
+    return (data ?? []) as db.Listing[];
+  }
+
+  /**
+   * Saves a listing that doesn't come from a transaction: an OpenSea listing is an off-chain
+   * order, so its txHash is the order hash.
+   */
+  async saveOffchainListing(listing: {
+    hashId: string;
+    venue: db.EventVenue;
+    createdAt: Date;
+    listedBy: string;
+    minValue: string;
+    orderHash: string;
+  }): Promise<void> {
+    const { error } = await this.supabase
+      .from('listings' + this.suffix)
+      .upsert({
+        hashId: listing.hashId.toLowerCase(),
+        venue: listing.venue,
+        createdAt: listing.createdAt,
+        txHash: listing.orderHash.toLowerCase(),
+        listed: true,
+        minValue: listing.minValue,
+        listedBy: listing.listedBy.toLowerCase(),
+        toAddress: zeroAddress,
+        l2: false,
+      }, { onConflict: 'hashId,venue' });
+    if (error) throw error;
+  }
+
+  /**
+   * Active wraps by one wrapper contract, found by wrapper token id or by item, with where each
+   * item is now (`owner`): a wrap only counts while the item is still at its vault's address.
+   */
+  async getActiveWraps(
+    wrapperContract: string,
+    by: { tokenIds?: string[]; hashIds?: string[] },
+  ): Promise<{ hashId: string; wrapperTokenId: string; vaultAddress: string | null; wrappedOwner: string | null; owner: string | null }[]> {
+    const ids = by.tokenIds ?? by.hashIds ?? [];
+    if (!ids.length) return [];
+    let query = this.supabase
+      .from('wrapped_ethscriptions' + this.suffix)
+      .select(`hashId, wrapperTokenId, vaultAddress, wrappedOwner, ethscriptions${this.suffix}(owner)`)
+      .eq('wrapperContract', wrapperContract.toLowerCase())
+      .eq('active', true);
+    query = by.tokenIds ? query.in('wrapperTokenId', ids) : query.in('hashId', ids.map((id) => id.toLowerCase()));
+    const { data, error } = await query;
+    if (error) throw error;
+    return (data ?? []).map((row: any) => ({
+      hashId: row.hashId,
+      wrapperTokenId: row.wrapperTokenId,
+      vaultAddress: row.vaultAddress,
+      wrappedOwner: row.wrappedOwner,
+      owner: row[`ethscriptions${this.suffix}`]?.owner ?? null,
+    }));
+  }
+
+  /** Every wrap (active or not) by one wrapper contract for these wrapper token ids */
+  async getWrapsByTokenIds(wrapperContract: string, tokenIds: string[]): Promise<{ hashId: string; wrapperTokenId: string }[]> {
+    if (!tokenIds.length) return [];
+    const { data, error } = await this.supabase
+      .from('wrapped_ethscriptions' + this.suffix)
+      .select('hashId, wrapperTokenId')
+      .eq('wrapperContract', wrapperContract.toLowerCase())
+      .in('wrapperTokenId', tokenIds);
+    if (error) throw error;
+    return data ?? [];
+  }
+
+  /**
+   * Saves events that don't come from a transaction (e.g. OpenSea listings): they have no block,
+   * and their txHash is the order hash. Events already saved (same txId) are skipped.
+   */
+  async addOffchainEvents(events: db.Event[]): Promise<void> {
+    if (!events.length) return;
+    const { error } = await this.supabase
+      .from('events' + this.suffix)
+      .upsert(events.map((event) => ({
+        ...event,
+        txId: event.txId.toLowerCase(),
+        from: event.from.toLowerCase(),
+        to: event.to.toLowerCase(),
+        txHash: event.txHash.toLowerCase(),
+        hashId: event.hashId.toLowerCase(),
+      })), { ignoreDuplicates: true });
+    if (error) throw error;
+    Logger.log(`${events.length} off-chain events added`, events.map((e) => e.type).join(', '));
+  }
+
+  /** An item's latest event of one type at one venue */
+  async getLatestEvent(hashId: string, type: db.EventType, venue: db.EventVenue): Promise<db.Event | null> {
+    const { data, error } = await this.supabase
+      .from('events' + this.suffix)
+      .select('*')
+      .eq('hashId', hashId.toLowerCase())
+      .eq('type', type)
+      .eq('venue', venue)
+      .order('blockTimestamp', { ascending: false })
+      .limit(1);
+    if (error) throw error;
+    return (data?.[0] as db.Event) ?? null;
+  }
+
   ////////////////////////////////////////////////////////////////////////////////
   // Checks //////////////////////////////////////////////////////////////////////
   ////////////////////////////////////////////////////////////////////////////////
@@ -817,6 +928,42 @@ export class StorageService {
     return data?.[0] || null;
   }
 
+  /**
+   * Every item a wrapper token holds (a vault can hold several), first-recorded first: wrapper
+   * sales are recorded on that one.
+   */
+  async getWrappedEthscriptionsByWrapper(
+    wrapperVenue: db.EventVenue,
+    wrapperContract: string,
+    wrapperTokenId: string,
+  ): Promise<db.WrappedEthscription[]> {
+    const { data, error } = await this.supabase
+      .from('wrapped_ethscriptions' + this.suffix)
+      .select('*')
+      .eq('wrapperVenue', wrapperVenue)
+      .eq('wrapperContract', wrapperContract.toLowerCase())
+      .eq('wrapperTokenId', wrapperTokenId)
+      .order('createdAt', { ascending: true })
+      .order('hashId', { ascending: true });
+    if (error) throw error;
+    return (data ?? []) as db.WrappedEthscription[];
+  }
+
+  /** Adds a wrap row as given (recorded now, so it sorts after the token's existing items) */
+  async insertWrappedEthscription(row: db.WrappedEthscriptionUpsert): Promise<void> {
+    const now = new Date();
+    const { error } = await this.supabase
+      .from('wrapped_ethscriptions' + this.suffix)
+      .insert({
+        ...row,
+        hashId: row.hashId.toLowerCase(),
+        wrapperContract: row.wrapperContract.toLowerCase(),
+        createdAt: now,
+        updatedAt: now,
+      });
+    if (error) throw error;
+  }
+
   async getActiveWrappedEthscriptionByHashId(
     hashId: string,
     wrapperVenue: db.EventVenue = 'emblem-vault',
@@ -867,7 +1014,7 @@ export class StorageService {
         unwrappedTxHash: args.unwrappedTxHash?.toLowerCase() || null,
         updatedAt: now,
       }, {
-        onConflict: 'wrapperVenue,wrapperContract,wrapperTokenId',
+        onConflict: 'wrapperVenue,wrapperContract,wrapperTokenId,hashId',
       })
       .select();
 

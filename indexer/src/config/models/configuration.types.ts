@@ -8,6 +8,7 @@ export type AppConfig = {
   relay: RelayConfig;
   notifications: NotificationsConfig;
   api: ApiConfig;
+  opensea: OpenSeaConfig;
   supabase: SupabaseConfig;
 };
 
@@ -24,6 +25,7 @@ export type Features = {
   telegram: number;
   txPool: number;
   mint: number;
+  openseaListings: number;
 };
 
 export type ChainConfig = {
@@ -87,4 +89,9 @@ export type NotificationsConfig = {
 export type ApiConfig = {
   publicKey: string;
   privateKey: string;
+};
+
+export type OpenSeaConfig = {
+  apiKey: string | null;
+  syncMinutes: number;
 };

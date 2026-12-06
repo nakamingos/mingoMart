@@ -8,10 +8,14 @@ function getEventId(txn: EventTransaction, position: string, hashId: string): st
   return `${txn.hash}-${txn.transactionIndex}-${position}-${hashId}`.toLowerCase();
 }
 
-/** The ID of an event from a log. One log can have events for several items. */
-export function getLogEventId(txn: EventTransaction, logIndex: number, hashId: string): string {
+/**
+ * The ID of an event from a log. One log can have events for several items. Logs read while
+ * processing a block carry their index as hex text ("0x42"), parsed ones as a number (66): both
+ * give the same ID.
+ */
+export function getLogEventId(txn: EventTransaction, logIndex: number | string | bigint, hashId: string): string {
   // Padded so a transaction's events sort in order
-  return getEventId(txn, `log-${String(logIndex).padStart(6, '0')}`, hashId);
+  return getEventId(txn, `log-${String(Number(logIndex)).padStart(6, '0')}`, hashId);
 }
 
 /** The ID of an event from the transaction's input data (a creation or transfer). */
