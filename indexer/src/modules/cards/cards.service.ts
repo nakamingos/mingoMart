@@ -10,6 +10,10 @@ const PUBLIC_SUPABASE_URL = 'https://oafirqjkcmgmjononxiy.supabase.co';
 /** How long a card page or image is reused before it's made again */
 const CACHE_TTL_MS = 60 * 60 * 1000;
 
+/** api.ethscriptions.com, for ethscriptions outside our collections (mainnet only) */
+const ETHSCRIPTIONS_API = 'https://api.ethscriptions.com/v2/ethscriptions';
+const ETHSCRIPTIONS_API_TIMEOUT_MS = 3000;
+
 /** How long to wait when checking whether a card image is already in storage */
 const STORED_CHECK_TIMEOUT_MS = 2000;
 
@@ -25,6 +29,29 @@ interface Cached {
 }
 
 type EthscriptionData = Awaited<ReturnType<StorageService['getEthscriptionWithCollectionAndAttributes']>>;
+
+/** The parts of an api.ethscriptions.com ethscription the card uses */
+interface EthscriptionsApiItem {
+  ethscription_number?: string | number;
+  block_timestamp?: string | number;
+  mimetype?: string;
+  b64_content?: string;
+  content_uri?: string;
+}
+
+/** An ethscription's content, from the API's base64 copy or its data URI */
+function ethscriptionContent(item: EthscriptionsApiItem): Buffer | null {
+  if (item.b64_content) return Buffer.from(item.b64_content, 'base64');
+  const uri = item.content_uri ?? '';
+  const comma = uri.indexOf(',');
+  if (!uri.startsWith('data:') || comma < 0) return null;
+  const payload = uri.slice(comma + 1);
+  try {
+    return uri.slice(0, comma).endsWith(';base64') ? Buffer.from(payload, 'base64') : Buffer.from(decodeURIComponent(payload), 'utf8');
+  } catch {
+    return null;
+  }
+}
 
 /**
  * Link preview pages for the site (served to Discord, X and other link-preview bots by the site's
@@ -56,7 +83,7 @@ export class CardsService {
 
     try {
       const data = await this.storageSvc.getEthscriptionWithCollectionAndAttributes(hashId);
-      if (!data) return this.generateFallbackHtml('ethscription', { hashId });
+      if (!data) return await this.generateOtherEthscriptionCard(hashId);
 
       const { ethscription, collection, attributes } = data;
       const imageUrl = await this.cardImageUrl(`details-${hashId}.png`, () => this.buildEthscriptionCardImage(data));
@@ -79,6 +106,45 @@ export class CardsService {
     } catch (error) {
       console.error('Error generating ethscription card:', error);
       return this.generateFallbackHtml('ethscription', { hashId });
+    }
+  }
+
+  /**
+   * Link preview page for an ethscription outside our collections, from api.ethscriptions.com:
+   * "Ethscription #<number>", with a card of its art (or text), when it was inscribed and its format
+   */
+  private async generateOtherEthscriptionCard(hashId: string): Promise<string> {
+    const key = `details-${hashId}`;
+    const ethscription = await this.fetchFromEthscriptionsApi(hashId);
+    if (!ethscription?.ethscription_number) return this.generateFallbackHtml('ethscription', { hashId });
+
+    const imageUrl = await this.cardImageUrl(`details-${hashId}.png`, () => this.imgSvc.generateEthscriptionShareImage({
+      ethscriptionNumber: ethscription.ethscription_number,
+      inscribedAt: ethscription.block_timestamp ? new Date(Number(ethscription.block_timestamp) * 1000) : null,
+      mimetype: ethscription.mimetype ?? null,
+      content: ethscriptionContent(ethscription),
+    }));
+
+    const html = this.generateSocialHtml({
+      title: `Ethscription #${ethscription.ethscription_number}`,
+      description: 'Mingo Mart 🦩 by NoMoreLabs',
+      image: imageUrl,
+      url: `/details/${hashId}`,
+      siteName: 'Mingo Mart',
+    });
+    this.toCache(this.pages, key, html);
+    return html;
+  }
+
+  private async fetchFromEthscriptionsApi(hashId: string): Promise<EthscriptionsApiItem | null> {
+    if (Number(process.env.CHAIN_ID_L1) !== 1) return null;
+    try {
+      const response = await fetch(`${ETHSCRIPTIONS_API}/${hashId}`, { signal: AbortSignal.timeout(ETHSCRIPTIONS_API_TIMEOUT_MS) });
+      if (!response.ok) return null;
+      const body = await response.json();
+      return body?.result ?? null;
+    } catch {
+      return null;
     }
   }
 
@@ -285,11 +351,11 @@ export class CardsService {
 
     switch (type) {
       case 'ethscription':
-        title = `Digital Collectible | Mingo Mart`;
+        title = 'Digital Collectible';
         description = `Discover this unique digital collectible on Mingo Mart.`;
         break;
       case 'collection':
-        title = `${params.slug} Collection | Mingo Mart`;
+        title = `${params.slug} Collection`;
         description = `Explore the ${params.slug} collection on Mingo Mart.`;
         break;
     }

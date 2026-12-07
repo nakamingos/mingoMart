@@ -38,6 +38,7 @@
     "keyv": "^5",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.1",
+    "sharp": "^0.35.6",
     "socket.io": "^4.7.5",
     "uuid": "^14",
     "viem": "^2.29.4"

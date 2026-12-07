@@ -84,6 +84,42 @@ describe('CardsService link previews', () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
+  it('makes a card for an ethscription outside our collections from api.ethscriptions.com', async () => {
+    const chainId = process.env.CHAIN_ID_L1;
+    process.env.CHAIN_ID_L1 = '1';
+    try {
+      const imgSvc = { generateEthscriptionShareImage: jest.fn(async () => Buffer.from('png')) };
+      const storageSvc = {
+        getEthscriptionWithCollectionAndAttributes: jest.fn(async () => null),
+        uploadCardImage: jest.fn(async () => {}),
+      };
+      global.fetch = jest.fn(async (url: string, init?: RequestInit) => {
+        if (init?.method === 'HEAD') return { ok: false, headers: new Headers() };
+        expect(url).toBe(`https://api.ethscriptions.com/v2/ethscriptions/${hashId}`);
+        return {
+          ok: true,
+          json: async () => ({ result: {
+            ethscription_number: '1000', block_timestamp: '1686900000', mimetype: 'text/plain',
+            content_uri: 'data:,hello%20world',
+          } }),
+        };
+      }) as unknown as typeof fetch;
+
+      const cards = new CardsService(imgSvc as any, storageSvc as any);
+      const html = await cards.generateEthscriptionCard(hashId);
+
+      expect(html).toContain('<title>Ethscription #1000 | Mingo Mart</title>');
+      expect(imgSvc.generateEthscriptionShareImage).toHaveBeenCalledWith({
+        ethscriptionNumber: '1000',
+        inscribedAt: new Date(1686900000 * 1000),
+        mimetype: 'text/plain',
+        content: Buffer.from('hello world'),
+      });
+    } finally {
+      process.env.CHAIN_ID_L1 = chainId;
+    }
+  });
+
   it('escapes names', async () => {
     const { cards, storageSvc } = setup(true);
     storageSvc.getEthscriptionWithCollectionAndAttributes.mockResolvedValueOnce({

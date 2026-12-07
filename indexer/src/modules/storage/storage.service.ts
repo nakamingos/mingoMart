@@ -1656,7 +1656,7 @@ export class StorageService {
       `)
       .eq('hashId', hashId)
       .limit(1)
-      .single();
+      .maybeSingle();
 
     const { data, error } = await response;
     if (error) throw error;
