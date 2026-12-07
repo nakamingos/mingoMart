@@ -258,9 +258,11 @@ export class AttributesService {
       unorderedAttributeObject[key] = sortedValues;
     });
 
-    // Add trait count filter options
-    const sortedTraitCounts = Array.from(traitCounts).sort((a, b) => a - b);
-    unorderedAttributeObject['trait_count'] = sortedTraitCounts.map(count => count);
+    // Add trait count filter options, unless every item has the same number of traits
+    if (traitCounts.size > 1) {
+      const sortedTraitCounts = Array.from(traitCounts).sort((a, b) => a - b);
+      unorderedAttributeObject['trait_count'] = sortedTraitCounts.map(count => count);
+    }
 
     const attributeObject: { [key: string]: string[] | number[] } = {};
     this.sortFilterKeys(
