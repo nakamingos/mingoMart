@@ -13,7 +13,13 @@ import { siteHost } from '@/utils/site-url';
 const PUBLIC_SUPABASE_URL = 'https://oafirqjkcmgmjononxiy.supabase.co';
 
 /** Where the item card's logo sits (the art keeps clear of it) */
-const CARD_LOGO = { x: 35, width: 296 };
+/**
+ * How far text and logos stay from the card's sides. Some apps (X's mobile chat) show the card
+ * narrower than it is, cutting about 50px off each side; art may still run closer to the edges.
+ */
+const SAFE_EDGE = 80;
+
+const CARD_LOGO = { x: SAFE_EDGE, width: 296 };
 
 const CARD_WIDTH = 1200;
 const CARD_HEIGHT = 630;
@@ -198,7 +204,7 @@ export class ImageService implements OnModuleInit {
       drawDetails: (ctx) => {
         const canvasWidth = CARD_WIDTH;
         const bottomBarPos = CARD_HEIGHT - BOTTOM_BAR_HEIGHT;
-        const rightPadding = 60;
+        const rightPadding = SAFE_EDGE;
         const rarityLineY = bottomBarPos + 65;
         const traitLineY = bottomBarPos + 110;
         const collectionLineY = bottomBarPos + 155;
@@ -278,7 +284,7 @@ export class ImageService implements OnModuleInit {
         details.forEach((line, i) => {
           if (!line.text) return;
           ctx.fillStyle = line.color;
-          ctx.fillText(line.text, CARD_WIDTH - 60 - ctx.measureText(line.text).width, bottomBarPos + 65 + i * 45);
+          ctx.fillText(line.text, CARD_WIDTH - SAFE_EDGE - ctx.measureText(line.text).width, bottomBarPos + 65 + i * 45);
         });
       },
     });
@@ -312,11 +318,12 @@ export class ImageService implements OnModuleInit {
 
     ctx.fillStyle = CARD_COLORS.base;
     ctx.font = '400 48px Pizzascript';
-    ctx.fillText(card.label, 34, bottomBarPos + 65);
+    ctx.fillText(card.label, SAFE_EDGE, bottomBarPos + 65);
 
     ctx.fillStyle = CARD_COLORS.base;
     ctx.font = '400 137px Pizzascript';
-    ctx.fillText(card.number, 30, canvasHeight - 40);
+    // The large font's digits start a little right of where they're drawn
+    ctx.fillText(card.number, SAFE_EDGE - 4, canvasHeight - 40);
 
     card.drawDetails(ctx);
 
@@ -389,7 +396,7 @@ export class ImageService implements OnModuleInit {
 
     const logoSize = 80;
     const logoY = bottomBarPos + (bottomBarHeight - logoSize) / 2;
-    const logoX = 34;
+    const logoX = SAFE_EDGE;
 
     if (collection.image) {
       const logoBackgroundColor = `#${collection.defaultBackground ?? 'FF03B4'}`;
@@ -474,7 +481,7 @@ export class ImageService implements OnModuleInit {
         logo.onload = () => {
           ctx.drawImage(
             logo,
-            35,
+            SAFE_EDGE,
             topBarHeight + 35,
             400,
             100
