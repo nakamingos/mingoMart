@@ -14,12 +14,36 @@ const PUBLIC_SUPABASE_URL = 'https://oafirqjkcmgmjononxiy.supabase.co';
 
 /** Where the item card's logo sits (the art keeps clear of it) */
 /**
- * How far text and logos stay from the card's sides. Some apps (X's mobile chat) show the card
- * narrower than it is, cutting about 50px off each side; art may still run closer to the edges.
+ * Cards come in two versions (the site's Pages function picks one by the link-preview bot):
+ * - default: what Discord, Telegram and the rest show, whole
+ * - x: for X, which draws the page title over the bottom-left of the image (so the collection and
+ *   number there are left out) and in its mobile chat cuts about 50px off each side (so text and
+ *   logos keep 80px from the sides; art may still run closer)
  */
-const SAFE_EDGE = 80;
+export type CardVariant = 'default' | 'x';
 
-const CARD_LOGO = { x: SAFE_EDGE, width: 296 };
+interface CardLayout {
+  /** Where the Mingo Mart logo starts */
+  logoX: number;
+  /** Where the bottom-left text (and the collection card's icon) starts */
+  labelX: number;
+  /** Where the big number starts (the large font's digits start a little right of it) */
+  numberX: number;
+  /** How far the right-hand text ends from the right side */
+  rightEdge: number;
+  /** Whether item cards show the collection and number at the bottom left */
+  showNumber: boolean;
+}
+
+const CARD_LAYOUTS: Record<CardVariant, CardLayout> = {
+  default: { logoX: 35, labelX: 34, numberX: 30, rightEdge: 60, showNumber: true },
+  x: { logoX: 80, labelX: 80, numberX: 76, rightEdge: 80, showNumber: false },
+};
+
+const CARD_LOGO_WIDTH = 296;
+
+/** The collection card's preview items: square, standing on the bottom bar */
+const COLLECTION_PREVIEW_SIZE = 340;
 
 const CARD_WIDTH = 1200;
 const CARD_HEIGHT = 630;
@@ -186,7 +210,8 @@ export class ImageService implements OnModuleInit {
       v: string,
       rarity: number,
     }[],
-  }): Promise<Buffer> {
+  }, variant: CardVariant = 'default'): Promise<Buffer> {
+    const layout = CARD_LAYOUTS[variant];
     let art: Image | null = null;
     try {
       const url = `${PUBLIC_SUPABASE_URL}/storage/v1/object/public/static/images/${data.ethscription.sha}${data.collection.hasTransparents ? '_transparent' : ''}`;
@@ -198,13 +223,14 @@ export class ImageService implements OnModuleInit {
     }
 
     return this.renderItemCard({
+      layout,
       label: cardText(data.collection.singleName),
       number: `${data.ethscription.tokenId}`,
       art,
       drawDetails: (ctx) => {
         const canvasWidth = CARD_WIDTH;
         const bottomBarPos = CARD_HEIGHT - BOTTOM_BAR_HEIGHT;
-        const rightPadding = SAFE_EDGE;
+        const rightPadding = layout.rightEdge;
         const rarityLineY = bottomBarPos + 65;
         const traitLineY = bottomBarPos + 110;
         const collectionLineY = bottomBarPos + 155;
@@ -238,7 +264,8 @@ export class ImageService implements OnModuleInit {
         ctx.fillText(traitText, canvasWidth - rightPadding - traitTextWidth, traitLineY);
 
         ctx.fillStyle = CARD_COLORS.base;
-        const text3 = cardText(data.collection.pluralName || `${data.collection.singleName}s`);
+        // The collection's full name: several share a plural ("Comrades")
+        const text3 = cardText(data.collection.name || data.collection.pluralName || `${data.collection.singleName}s`);
         const text3Width = ctx.measureText(text3).width;
         ctx.fillText(text3, canvasWidth - rightPadding - text3Width, collectionLineY);
       },
@@ -257,7 +284,8 @@ export class ImageService implements OnModuleInit {
     inscribedAt: Date | null;
     mimetype: string | null;
     content: Buffer | null;
-  }): Promise<Buffer> {
+  }, variant: CardVariant = 'default'): Promise<Buffer> {
+    const layout = CARD_LAYOUTS[variant];
     const mimetype = (data.mimetype ?? '').toLowerCase();
     let art: Image | null = null;
     if (data.content && mimetype.startsWith('image/')) {
@@ -275,6 +303,7 @@ export class ImageService implements OnModuleInit {
     ];
 
     return this.renderItemCard({
+      layout,
       label: data.collection ? cardText(data.collection.name) : 'ETHSCRIPTION',
       number: `#${data.collection?.itemNumber ?? data.ethscriptionNumber}`,
       art,
@@ -286,7 +315,7 @@ export class ImageService implements OnModuleInit {
         details.forEach((line, i) => {
           if (!line.text) return;
           ctx.fillStyle = line.color;
-          ctx.fillText(line.text, CARD_WIDTH - SAFE_EDGE - ctx.measureText(line.text).width, bottomBarPos + 65 + i * 45);
+          ctx.fillText(line.text, CARD_WIDTH - layout.rightEdge - ctx.measureText(line.text).width, bottomBarPos + 65 + i * 45);
         });
       },
     });
@@ -300,8 +329,10 @@ export class ImageService implements OnModuleInit {
     text?: string | null;
     /** Written in place of art when there's no art, and no text or too much of it */
     placeholder?: string;
+    layout: CardLayout;
     drawDetails: (ctx: CanvasRenderingContext2D) => void;
   }): Promise<Buffer> {
+    const layout = card.layout;
     const canvasWidth = CARD_WIDTH;
     const canvasHeight = CARD_HEIGHT;
 
@@ -318,14 +349,15 @@ export class ImageService implements OnModuleInit {
     ctx.fillRect(0, 0, canvasWidth, topBarHeight);
     ctx.fillRect(0, bottomBarPos, canvasWidth, BOTTOM_BAR_HEIGHT);
 
-    ctx.fillStyle = CARD_COLORS.base;
-    ctx.font = '400 48px Pizzascript';
-    ctx.fillText(card.label, SAFE_EDGE, bottomBarPos + 65);
+    if (layout.showNumber) {
+      ctx.fillStyle = CARD_COLORS.base;
+      ctx.font = '400 48px Pizzascript';
+      ctx.fillText(card.label, layout.labelX, bottomBarPos + 65);
 
-    ctx.fillStyle = CARD_COLORS.base;
-    ctx.font = '400 137px Pizzascript';
-    // The large font's digits start a little right of where they're drawn
-    ctx.fillText(card.number, SAFE_EDGE - 4, canvasHeight - 40);
+      ctx.fillStyle = CARD_COLORS.base;
+      ctx.font = '400 137px Pizzascript';
+      ctx.fillText(card.number, layout.numberX, canvasHeight - 40);
+    }
 
     card.drawDetails(ctx);
 
@@ -335,7 +367,7 @@ export class ImageService implements OnModuleInit {
     // The same strip of pink above the art, at the card's right edge and beside the logo
     const strip = y - topBarHeight;
     const right = canvasWidth - strip;
-    const leftmost = CARD_LOGO.x + CARD_LOGO.width + strip;
+    const leftmost = layout.logoX + CARD_LOGO_WIDTH + strip;
 
     const img = card.art;
     if (img) {
@@ -356,7 +388,7 @@ export class ImageService implements OnModuleInit {
 
     try {
       const logo = await loadImage(await readFile(path.join(__dirname, '../../../_static/mmlogo.png')));
-      ctx.drawImage(logo, CARD_LOGO.x, topBarHeight + 35, CARD_LOGO.width, 60);
+      ctx.drawImage(logo, layout.logoX, topBarHeight + 35, CARD_LOGO_WIDTH, 60);
     } catch (err) {
       Logger.error('Failed to load logo:', err);
     }
@@ -366,8 +398,10 @@ export class ImageService implements OnModuleInit {
 
   async generateCollectionSocialImage(
     collection: Collection,
-    previewItems: Ethscription[] = []
+    previewItems: Ethscription[] = [],
+    variant: CardVariant = 'default',
   ): Promise<Buffer> {
+    const layout = CARD_LAYOUTS[variant];
     const canvasWidth = 1200;
     const canvasHeight = 630;
 
@@ -398,7 +432,17 @@ export class ImageService implements OnModuleInit {
 
     const logoSize = 80;
     const logoY = bottomBarPos + (bottomBarHeight - logoSize) / 2;
-    const logoX = SAFE_EDGE;
+    const nameText = cardText(collection.name);
+    const urlText = cardText(`${siteHost()}/${collection.slug}`);
+
+    // The collection's icon, name and link, left-aligned as a block: at the left, or for X at the
+    // right (X draws the title over the bottom-left)
+    ctx.font = '400 48px Pizzascript';
+    const nameWidth = ctx.measureText(nameText).width;
+    ctx.font = '400 39px Pizzascript';
+    const textWidth = Math.max(nameWidth, ctx.measureText(urlText).width);
+    const blockWidth = (collection.image ? logoSize + 15 : 0) + textWidth;
+    const logoX = layout.showNumber ? layout.labelX : Math.round(canvasWidth - layout.rightEdge - blockWidth);
 
     if (collection.image) {
       const logoBackgroundColor = `#${collection.defaultBackground ?? 'FF03B4'}`;
@@ -431,18 +475,17 @@ export class ImageService implements OnModuleInit {
     ctx.fillStyle = colors.base;
     ctx.font = '400 48px Pizzascript';
     const collectionNameX = collection.image ? logoX + logoSize + 15 : logoX;
-    ctx.fillText(cardText(collection.name), collectionNameX, bottomBarPos + 65);
+    ctx.fillText(nameText, collectionNameX, bottomBarPos + 65);
 
     ctx.fillStyle = colors.base;
     ctx.font = '400 39px Pizzascript';
-    const urlText = cardText(`${siteHost()}/${collection.slug}`);
     ctx.fillText(urlText, collectionNameX, bottomBarPos + 105);
 
     const baseImageUrl = `${PUBLIC_SUPABASE_URL}/storage/v1/object/public/static/images`;
 
     if (previewItems.length > 0) {
       const gridSize = Math.min(4, previewItems.length);
-      const itemSize = 340;
+      const itemSize = COLLECTION_PREVIEW_SIZE;
       const spacing = 0;
       const totalWidth = (itemSize * gridSize) + (spacing * (gridSize - 1));
       const startX = canvasWidth / 2 - totalWidth / 2;
@@ -481,13 +524,12 @@ export class ImageService implements OnModuleInit {
       const logoSrc = path.join(__dirname, '../../../_static/mmlogo.png');
       await new Promise<void>(async (resolve, reject) => {
         logo.onload = () => {
-          ctx.drawImage(
-            logo,
-            SAFE_EDGE,
-            topBarHeight + 35,
-            400,
-            100
-          );
+          // At its own proportions, centred in the pink band above the previews
+          const bandTop = topBarHeight;
+          const bandBottom = previewItems.length > 0 ? bottomBarPos - COLLECTION_PREVIEW_SIZE : bottomBarPos;
+          const height = 80;
+          const width = Math.round(height * logo.width / logo.height);
+          ctx.drawImage(logo, layout.logoX, Math.round(bandTop + (bandBottom - bandTop - height) / 2), width, height);
           resolve();
         };
         logo.onerror = reject;

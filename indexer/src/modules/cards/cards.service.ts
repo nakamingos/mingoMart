@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 
 import { StorageService } from '@/modules/storage/storage.service';
 import { ApiEthscription, DataService } from '@/modules/shared/services/data.service';
-import { ImageService } from './services/image.service';
+import { CardVariant, ImageService } from './services/image.service';
 import { rarityData } from '@/modules/notifs/constants/rarity';
 import { siteUrl } from '@/utils/site-url';
 
@@ -21,7 +21,7 @@ const STORED_CHECK_TIMEOUT_MS = 2000;
  * Card images made before this are out of date and made again before use. Move it forward after
  * changing how cards look (ImageService).
  */
-const CARD_DESIGN_SINCE = Date.parse('2026-12-07T06:49:00Z');
+const CARD_DESIGN_SINCE = Date.parse('2026-12-07T09:57:00Z');
 
 interface Cached {
   value: string;
@@ -66,19 +66,20 @@ export class CardsService {
   /**
    * Link preview page for an item page
    * @param hashId The transaction hash ID
+   * @param variant Which version of the card (X gets its own, see ImageService)
    * @returns HTML with the item's title and card image
    */
-  async generateEthscriptionCard(hashId: string): Promise<string> {
-    const key = `details-${hashId}`;
+  async generateEthscriptionCard(hashId: string, variant: CardVariant = 'default'): Promise<string> {
+    const key = `details-${hashId}${variantSuffix(variant)}`;
     const cached = this.fromCache(this.pages, key);
     if (cached) return cached;
 
     try {
       const data = await this.storageSvc.getEthscriptionWithCollectionAndAttributes(hashId);
-      if (!data) return await this.generateOtherEthscriptionCard(hashId);
+      if (!data) return await this.generateOtherEthscriptionCard(hashId, variant);
 
       const { ethscription, collection, attributes } = data;
-      const imageUrl = await this.cardImageUrl(`details-${hashId}.png`, () => this.buildEthscriptionCardImage(data));
+      const imageUrl = await this.cardImageUrl(`${key}.png`, () => this.buildEthscriptionCardImage(data, variant));
 
       // The item's name from its attributes, or the collection's name for one item and its number
       const nameAttr = attributes?.values?.['Name'] || attributes?.values?.['name'];
@@ -106,8 +107,8 @@ export class CardsService {
    * "Ethscription #<number>", with a card of its art (or text), when it was inscribed and its format.
    * An item in a collection Floored knows shows the collection's name and its number in it.
    */
-  private async generateOtherEthscriptionCard(hashId: string): Promise<string> {
-    const key = `details-${hashId}`;
+  private async generateOtherEthscriptionCard(hashId: string, variant: CardVariant): Promise<string> {
+    const key = `details-${hashId}${variantSuffix(variant)}`;
     // Floored first: it knows which collection an item is in
     const ethscription = await this.dataSvc.getEthscriptionByHashId(hashId, {
       timeoutMs: ETHSCRIPTIONS_API_TIMEOUT_MS,
@@ -116,13 +117,13 @@ export class CardsService {
     if (!ethscription?.ethscription_number) return this.generateFallbackHtml('ethscription', { hashId });
 
     const item = ethscription.collection_item;
-    const imageUrl = await this.cardImageUrl(`details-${hashId}.png`, () => this.imgSvc.generateEthscriptionShareImage({
+    const imageUrl = await this.cardImageUrl(`${key}.png`, () => this.imgSvc.generateEthscriptionShareImage({
       ethscriptionNumber: ethscription.ethscription_number,
       collection: item ? { name: item.collectionName, itemNumber: item.index } : null,
       inscribedAt: ethscription.block_timestamp ? new Date(Number(ethscription.block_timestamp) * 1000) : null,
       mimetype: ethscription.mimetype ?? null,
       content: ethscriptionContent(ethscription),
-    }));
+    }, variant));
 
     const title = item
       ? item.name || `${item.collectionName} #${item.index ?? ethscription.ethscription_number}`
@@ -141,10 +142,11 @@ export class CardsService {
   /**
    * Link preview page for a collection page
    * @param slug The collection slug
+   * @param variant Which version of the card (X gets its own, see ImageService)
    * @returns HTML with the collection's name and card image
    */
-  async generateCollectionCard(slug: string): Promise<string> {
-    const key = `collection-${slug}`;
+  async generateCollectionCard(slug: string, variant: CardVariant = 'default'): Promise<string> {
+    const key = `collection-${slug}${variantSuffix(variant)}`;
     const cached = this.fromCache(this.pages, key);
     if (cached) return cached;
 
@@ -152,12 +154,12 @@ export class CardsService {
       const collection = await this.storageSvc.getCollectionBySlug(slug);
       if (!collection?.active) return this.generateFallbackHtml('collection', { slug });
 
-      const imageUrl = await this.cardImageUrl(`collection-${slug}.png`, async () => {
+      const imageUrl = await this.cardImageUrl(`${key}.png`, async () => {
         // The card shows a few of the collection's items
         const collections = await this.storageSvc.fetchCollectionsWithPreviews();
         const withPreviews = collections.find((c) => c.ethscription.slug === slug)?.ethscription;
         if (!withPreviews) throw new Error(`No previews for ${slug}`);
-        return this.imgSvc.generateCollectionSocialImage(withPreviews, withPreviews.previews);
+        return this.imgSvc.generateCollectionSocialImage(withPreviews, withPreviews.previews, variant);
       });
 
       const html = this.generateSocialHtml({
@@ -258,7 +260,7 @@ export class CardsService {
     cache.set(key, { value, timestamp: Date.now() });
   }
 
-  private async buildEthscriptionCardImage(data: EthscriptionData): Promise<Buffer> {
+  private async buildEthscriptionCardImage(data: EthscriptionData, variant: CardVariant = 'default'): Promise<Buffer> {
     const { ethscription, collection, attributes } = data;
 
     const transformedAttributes = Object.keys(attributes.values).map((attrKey: string) => {
@@ -279,7 +281,7 @@ export class CardsService {
       ethscription,
       collection,
       attributes: transformedAttributes
-    });
+    }, variant);
   }
 
   private getPublicStorageUrl(path: string): string {
@@ -367,4 +369,9 @@ function escapeHtml(text: string): string {
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&#39;');
+}
+
+/** The X version's files and cached pages end in -x; the default version's have no suffix */
+function variantSuffix(variant: CardVariant): string {
+  return variant === 'x' ? '-x' : '';
 }

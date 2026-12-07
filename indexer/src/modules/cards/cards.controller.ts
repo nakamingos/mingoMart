@@ -1,7 +1,11 @@
-import { Controller, Get, Param, Res } from '@nestjs/common';
+import { Controller, Get, Param, Query, Res } from '@nestjs/common';
 import { Response } from 'express';
 
 import { CardsService } from './cards.service';
+import { CardVariant } from './services/image.service';
+
+/** ?for=x: the X version of the card (the site's Pages function asks for it for X's bot) */
+const variantFor = (value?: string): CardVariant => (value === 'x' ? 'x' : 'default');
 
 @Controller('cards')
 export class CardsController {
@@ -16,8 +20,8 @@ export class CardsController {
    * @returns HTML with proper meta tags
    */
   @Get('ethscription/:hashId')
-  async getEthscriptionCard(@Param('hashId') hashId: string, @Res() res: Response): Promise<void> {
-    const html = await this.cardsSvc.generateEthscriptionCard(hashId);
+  async getEthscriptionCard(@Param('hashId') hashId: string, @Query('for') variant: string, @Res() res: Response): Promise<void> {
+    const html = await this.cardsSvc.generateEthscriptionCard(hashId, variantFor(variant));
     res.setHeader('content-type', 'text/html');
     res.setHeader('cache-control', 'public, max-age=300'); // 5 minute cache
     res.send(html);
@@ -29,8 +33,8 @@ export class CardsController {
    * @returns HTML with proper meta tags
    */
   @Get('collection/:slug')
-  async getCollectionCard(@Param('slug') slug: string, @Res() res: Response): Promise<void> {
-    const html = await this.cardsSvc.generateCollectionCard(slug);
+  async getCollectionCard(@Param('slug') slug: string, @Query('for') variant: string, @Res() res: Response): Promise<void> {
+    const html = await this.cardsSvc.generateCollectionCard(slug, variantFor(variant));
     res.setHeader('content-type', 'text/html');
     res.setHeader('cache-control', 'public, max-age=300'); // 5 minute cache
     res.send(html);

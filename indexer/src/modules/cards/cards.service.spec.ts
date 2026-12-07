@@ -108,7 +108,7 @@ describe('CardsService link previews', () => {
       inscribedAt: new Date(1686900000 * 1000),
       mimetype: 'text/plain',
       content: Buffer.from('hello world'),
-    });
+    }, 'default');
   });
 
   it('shows the collection Floored has an outside item in', async () => {
@@ -129,7 +129,19 @@ describe('CardsService link previews', () => {
     expect(imgSvc.generateEthscriptionShareImage).toHaveBeenCalledWith(expect.objectContaining({
       ethscriptionNumber: '353416',
       collection: { name: 'Phunks', itemNumber: 7 },
-    }));
+    }), 'default');
+  });
+
+  it("keeps X's version of a card in its own file", async () => {
+    const { cards, imgSvc, finishImage } = setup(false);
+
+    const pending = cards.generateEthscriptionCard(hashId, 'x');
+    await settle();
+    finishImage(Buffer.from('png'));
+    const html = await pending;
+
+    expect(html).toMatch(new RegExp(`cards/details-${hashId}-x\\.png\\?v=\\d+`));
+    expect(imgSvc.generateSocialShareImage).toHaveBeenCalledWith(expect.anything(), 'x');
   });
 
   it('escapes names', async () => {
