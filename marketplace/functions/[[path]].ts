@@ -6,7 +6,9 @@
  * public/_routes.json keeps static files (anything with an extension) away from this function, so
  * only page loads count toward the daily Functions limit.
  *
- * Add ?og-preview to a page's URL to see what the bots get.
+ * X's bot gets X's own version of the card (?for=x; see the relay's ImageService).
+ *
+ * Add ?og-preview to a page's URL to see what the bots get, or ?og-preview=x for X's version.
  */
 
 interface Context {
@@ -59,9 +61,10 @@ export const onRequest = async ({ request, env, next }: Context): Promise<Respon
 
   const cardPath = cardPathFor(url.pathname);
   if (!cardPath) return next();
+  const forX = userAgent.includes('twitterbot') || url.searchParams.get('og-preview') === 'x';
 
   try {
-    const response = await fetch(`${env.RELAY_URL || RELAY_URL}${cardPath}`, {
+    const response = await fetch(`${env.RELAY_URL || RELAY_URL}${cardPath}${forX ? '?for=x' : ''}`, {
       headers: { 'user-agent': 'MingoMart-LinkPreview/1.0' },
       signal: AbortSignal.timeout(RELAY_TIMEOUT_MS),
       cf: { cacheTtl: 300, cacheEverything: true },
