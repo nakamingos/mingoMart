@@ -6,6 +6,8 @@ import { fromHex } from 'viem';
 import { MarketItem } from '@/models/db';
 import { DecodedData, MIME_TYPE_MAP } from '@/models/ethscriptions';
 
+import { environment } from '@environments/environment';
+
 import { Web3Service } from './web3.service';
 import { ImageService } from './image.service';
 
@@ -27,17 +29,47 @@ export class EthscriptionService {
   async fetchImage(item: MarketItem | null, transparentVersion: boolean): Promise<DecodedData | null> {
     if (!item) return null;
 
-    let imageData;
+    let imageData: string | null;
     if (item?.isSupported) {
       imageData = await this.fetchHostedImage(item, transparentVersion);
     } else {
-      const inscriptionTx = await this.web3Svc.getTransactionL1(item?.hashId as string);
-      const txData = fromHex(inscriptionTx.input || inscriptionTx.data, 'string');
-      imageData = txData.replace(/\x00/g, '').replace(/^0x/, '');
+      imageData = await this.fetchOnChainContent(item.hashId)
+        ?? (item.imageUri?.startsWith('data:') ? item.imageUri : null)
+        ?? await this.fetchApiContent(item.hashId);
     }
 
-    if (!imageData) return null;
-    return this.decodeDataURI(imageData);
+    // Shown as unsupported content rather than loading forever
+    return this.decodeDataURI(imageData ?? '');
+  }
+
+  /**
+   * An ethscription's content from its creation transaction. Null if the RPC node doesn't have the
+   * transaction: public nodes drop their index of old transactions (ethscription #0 is from 2016).
+   */
+  private async fetchOnChainContent(hashId: string): Promise<string | null> {
+    try {
+      const inscriptionTx = await this.web3Svc.getTransactionL1(hashId);
+      if (!inscriptionTx) return null;
+      const txData = fromHex(inscriptionTx.input || inscriptionTx.data, 'string');
+      return txData.replace(/\x00/g, '').replace(/^0x/, '') || null;
+    } catch {
+      return null;
+    }
+  }
+
+  /** An ethscription's content as a data URI, from api.ethscriptions.com (mainnet) */
+  private async fetchApiContent(hashId: string): Promise<string | null> {
+    if (environment.chainId !== 1) return null;
+    try {
+      const response = await fetch(`https://api.ethscriptions.com/v2/ethscriptions/${hashId}`);
+      if (!response.ok) return null;
+      const { result } = await response.json();
+      if (result?.content_uri) return result.content_uri;
+      if (result?.b64_content) return `data:${result.mimetype || 'application/octet-stream'};base64,${result.b64_content}`;
+      return null;
+    } catch {
+      return null;
+    }
   }
 
   async fetchHostedImage(item: MarketItem | null, transparentVersion: boolean): Promise<string | null> {
