@@ -1,4 +1,4 @@
-import { Component, ElementRef, EventEmitter, Input, OnChanges, Output, QueryList, signal, SimpleChanges, ViewChildren, ChangeDetectionStrategy } from '@angular/core';
+import { AfterViewInit, Component, computed, ElementRef, EventEmitter, Input, OnChanges, OnDestroy, Output, QueryList, signal, SimpleChanges, ViewChildren, ChangeDetectionStrategy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterModule } from '@angular/router';
 
@@ -55,13 +55,14 @@ import * as marketStateActions from '@/state/market/market-state.actions';
     '[class.narrow]': 'narrow',
     '[style.--fit-columns]': 'fitColumns',
     '[style.--fit-columns-mobile]': 'fitColumnsMobile',
+    '[style.grid-template-columns]': 'screenColumnsTemplate()',
   },
   templateUrl: './market-item-grid.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['./market-item-grid.component.scss']
 })
 
-export class MarketItemGridComponent implements OnChanges {
+export class MarketItemGridComponent implements OnChanges, AfterViewInit, OnDestroy {
 
   @ViewChildren('marketItemCheck') marketItemCheck!: QueryList<ElementRef<HTMLInputElement>>;
 
@@ -82,6 +83,13 @@ export class MarketItemGridComponent implements OnChanges {
    * Defaults to this grid's own items.
    */
   @Input() fitCount?: number;
+
+  /**
+   * Market grids: how many items the item size is based on (the collection's size, so every grid
+   * page of a collection matches). A collection that fits on the screen gets fewer, larger columns,
+   * as large as fit without making the page longer. Unset keeps the stylesheet's columns.
+   */
+  @Input() screenFitCount?: number;
 
   @Input() defaultBackground?: string | null;
 
@@ -113,6 +121,84 @@ export class MarketItemGridComponent implements OnChanges {
   showLoadMore: boolean = false;
   ranksActive = signal(false);
 
+  /** Columns set by screenFitCount, or null for the stylesheet's */
+  screenColumns = signal<number | null>(null);
+  screenColumnsTemplate = computed(() => {
+    const columns = this.screenColumns();
+    return columns ? `repeat(${columns}, calc(100% / ${columns}))` : null;
+  });
+  private resizeObserver?: ResizeObserver;
+  private lastWidth = 0;
+  private onWindowResize = () => this.updateScreenColumns();
+
+  ngAfterViewInit(): void {
+    if (typeof ResizeObserver === 'undefined') return;
+    // Only width matters: reacting to the grid's own height change could flip back and forth
+    this.resizeObserver = new ResizeObserver(([entry]) => {
+      if (Math.abs(entry.contentRect.width - this.lastWidth) < 1) return;
+      this.lastWidth = entry.contentRect.width;
+      this.updateScreenColumns();
+    });
+    this.resizeObserver.observe(this.el.nativeElement);
+    window.addEventListener('resize', this.onWindowResize);
+  }
+
+  ngOnDestroy(): void {
+    this.resizeObserver?.disconnect();
+    window.removeEventListener('resize', this.onWindowResize);
+  }
+
+  /** The stylesheet's column count for market grids at this screen width (keep in step with the .scss) */
+  private normalMarketColumns(): number {
+    const width = window.innerWidth;
+    if (width <= 800) return 4;
+    if (width <= 1000) return this.narrow ? 7 : 10;
+    if (width <= 1200) return this.narrow ? 9 : 12;
+    return this.narrow ? 11 : 16;
+  }
+
+  /** Works out screenColumns from the grid's width and the room left above the footer */
+  private updateScreenColumns(): void {
+    const count = this.screenFitCount ?? 0;
+    const host = this.el.nativeElement as HTMLElement;
+    const main = host.closest('main');
+    if (this.viewType !== 'market' || count <= 0 || !main) {
+      this.screenColumns.set(null);
+      return;
+    }
+
+    // Item height beyond its square image (labels), measured from items on the page
+    const items = Array.from(host.querySelectorAll<HTMLElement>(':scope > .item:not(.more)')).slice(0, 50);
+    if (!items.length) return; // wait for items to measure
+    const labelHeight = Math.max(0, ...items.map((item) => item.getBoundingClientRect().height - item.getBoundingClientRect().width));
+
+    // The page's main area is at least a set height (the footer starts below it): the grid can
+    // grow down to there, less the padding and wrappers below it, without making the page longer
+    const scrollY = window.scrollY;
+    const mainStyle = getComputedStyle(main);
+    const mainTop = main.getBoundingClientRect().top + scrollY;
+    const minHeight = parseFloat(mainStyle.minHeight) || 0;
+    const borderBox = mainStyle.boxSizing === 'border-box';
+    const contentBottom = borderBox
+      ? mainTop + minHeight - parseFloat(mainStyle.paddingBottom) - parseFloat(mainStyle.borderBottomWidth)
+      : mainTop + parseFloat(mainStyle.paddingTop) + minHeight;
+    let below = parseFloat(getComputedStyle(host).marginBottom) || 0;
+    for (let el = host.parentElement; el && el !== main; el = el.parentElement) {
+      const style = getComputedStyle(el);
+      below += (parseFloat(style.paddingBottom) || 0) + (parseFloat(style.borderBottomWidth) || 0) + (parseFloat(style.marginBottom) || 0);
+    }
+    const available = contentBottom - below - (host.getBoundingClientRect().top + scrollY);
+
+    this.screenColumns.set(screenFitColumns({
+      count,
+      normalColumns: this.normalMarketColumns(),
+      width: host.clientWidth,
+      available,
+      labelHeight,
+      rowGap: parseFloat(getComputedStyle(host).rowGap) || 0,
+    }));
+  }
+
   private updateFitColumns(): void {
     const count = Math.min(this.fitCount ?? this.marketItemData?.length ?? 0, this.limit);
     const fit = this.viewType === 'compact' && count > 0 && this.limit > 0;
@@ -133,6 +219,11 @@ export class MarketItemGridComponent implements OnChanges {
 
     if (changes.limit || changes.marketItemData || changes.viewType || changes.fitCount) {
       this.updateFitColumns();
+    }
+
+    if (changes.screenFitCount || changes.narrow || changes.viewType || changes.marketItemData) {
+      // After the items render, so they can be measured
+      setTimeout(() => this.updateScreenColumns());
     }
 
     if (changes.selected && !changes.selected.firstChange) {
@@ -250,6 +341,35 @@ export class MarketItemGridComponent implements OnChanges {
   hasTransparentBackground(marketItem?: MarketItem): boolean {
     return this.getDefaultBackground(marketItem) === null;
   }
+}
+
+/**
+ * Columns for a market grid of `count` items, as large as fit in `available` height (null: keep
+ * the normal columns). Never more columns than normal, so items are never smaller than usual.
+ * Fewer items than a row fill one row; more get the fewest columns whose rows all fit.
+ */
+export function screenFitColumns(args: {
+  count: number;
+  normalColumns: number;
+  width: number;
+  available: number;
+  /** An item's height beyond its square image */
+  labelHeight: number;
+  rowGap: number;
+}): number | null {
+  const { count, normalColumns, width, available, labelHeight, rowGap } = args;
+  if (count <= 0 || width <= 0 || available <= 0) return null;
+
+  const height = (columns: number) => {
+    const rows = Math.ceil(count / columns);
+    return rows * (width / columns + labelHeight) + (rows - 1) * rowGap;
+  };
+  // Fewer items than a row: one row, as wide as fits
+  const first = count < normalColumns ? count : 1;
+  for (let columns = first; columns < normalColumns; columns++) {
+    if (height(columns) <= available) return columns;
+  }
+  return null;
 }
 
 /**

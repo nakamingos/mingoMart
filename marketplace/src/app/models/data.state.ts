@@ -28,6 +28,8 @@ export interface Collection {
   attributeOrder?: string[];
   contractAddress?: string;
   type?: 'nft' | 'inscription';
+  /** When the indexer last rewrote the collection's attributes file (e.g. with new ranks) */
+  attributesUpdatedAt?: string | null;
 
   // Arrays
   adminAddress?: string[];

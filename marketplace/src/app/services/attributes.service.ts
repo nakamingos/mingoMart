@@ -97,19 +97,23 @@ export class AttributesService {
    */
   getAttributes(slug: string): Observable<AttributeItems | null> {
     if (!this.attributeCache.has(slug)) {
-      const attributes$ = from(this.storageSvc.getItem<AttributeItems>(`${slug}__attributes`)).pipe(
-        switchMap((attributes: AttributeItems | null) => {
-          if (attributes) return of(attributes);
-          return this.fetchAttributes(slug);
+      const attributes$ = this.store.select(selectCollections).pipe(
+        filter((collections: Collection[]) => collections.length > 0),
+        take(1),
+        map((collections: Collection[]) => collections.find((collection: Collection) => collection.slug === slug)),
+        switchMap((collection: Collection | undefined) => {
+          // A new version of the file (e.g. new ranks) has a new key, so a stale copy is never used
+          const version = collection?.attributesUpdatedAt ? new Date(collection.attributesUpdatedAt).getTime() : 0;
+          const key = version ? `${slug}__attributes@${version}` : `${slug}__attributes`;
+          return from(this.storageSvc.getItem<AttributeItems>(key)).pipe(
+            switchMap((attributes: AttributeItems | null) => {
+              if (attributes) return of(attributes);
+              return this.fetchAttributes(slug, key, version);
+            }),
+            filter((attributes: AttributeItems | null) => !!attributes),
+            tap((attributes: AttributeItems) => this.createFilters(slug, attributes, collection)),
+          );
         }),
-        filter((attributes: AttributeItems | null) => !!attributes),
-        switchMap((attributes: AttributeItems) => this.store.select(selectCollections).pipe(
-          filter((collections: Collection[]) => collections.length > 0),
-          take(1),
-          map((collections: Collection[]) => collections.find((collection: Collection) => collection.slug === slug)),
-          tap((collection: Collection | undefined) => this.createFilters(slug, attributes, collection)),
-          map(() => attributes),
-        )),
         shareReplay({ bufferSize: 1, refCount: true })
       );
       this.attributeCache.set(slug, attributes$);
@@ -121,9 +125,11 @@ export class AttributesService {
    * Fetches attributes for a collection from the static URL
    * @param slug Collection slug
    */
-  private fetchAttributes(slug: string): Observable<AttributeItems> {
-    return this.http.get<AttributeItems>(`${environment.staticUrl}/data/${slug}_attributes.json`).pipe(
-      switchMap((res: AttributeItems) => from(this.cacheAttributes(slug, res))),
+  private fetchAttributes(slug: string, key: string, version: number): Observable<AttributeItems> {
+    // The version in the URL gets past copies cached by the browser and the CDN
+    const url = `${environment.staticUrl}/data/${slug}_attributes.json${version ? `?v=${version}` : ''}`;
+    return this.http.get<AttributeItems>(url).pipe(
+      switchMap((res: AttributeItems) => from(this.cacheAttributes(slug, key, res))),
     );
   }
 
@@ -142,12 +148,23 @@ export class AttributesService {
   }
 
   /**
-   * Caches attributes for a collection
+   * Caches attributes for a collection under `key`, dropping its older versions
    * @param slug Collection slug
+   * @param key Storage key for this version of the file
    * @param attributes Attributes
    */
-  private async cacheAttributes(slug: string, attributes: AttributeItems) {
-    const stored = await this.storageSvc.setItem<AttributeItems>(`${slug}__attributes`, attributes);
+  private async cacheAttributes(slug: string, key: string, attributes: AttributeItems) {
+    const stored = await this.storageSvc.setItem<AttributeItems>(key, attributes);
+    try {
+      // Stored keys end in ":<app version>"
+      const base = (raw: string) => raw.slice(0, raw.lastIndexOf(':'));
+      const older = (await this.storageSvc.getAllKeys())
+        .map(base)
+        .filter((stale) => stale !== key && (stale === `${slug}__attributes` || stale.startsWith(`${slug}__attributes@`)));
+      await Promise.all(older.map((stale) => this.storageSvc.removeItem(stale)));
+    } catch (error) {
+      console.warn('Failed to clear old attributes', error);
+    }
     return stored;
   }
 

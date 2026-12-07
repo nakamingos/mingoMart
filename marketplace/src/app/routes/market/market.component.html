@@ -125,6 +125,7 @@
               [slug]="(activeCollection$ | async)?.slug || ''"
               [defaultBackground]="$safeNavigationMigration((activeCollection$ | async)?.defaultBackground)"
               [total]="marketItemData.total"
+              [screenFitCount]="$safeNavigationMigration((activeCollection$ | async)?.supply)"
               [selectAll]="selectAll"
               [walletAddress]="(walletAddress$ | async)"
               [selectable]="
