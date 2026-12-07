@@ -39,6 +39,8 @@ export interface MarketItem {
 
   isSupported?: boolean
   consensus?: boolean
+  /** The item's number among all Ethscriptions (from the Ethscriptions API, with the owner check) */
+  ethscriptionNumber?: string | null
 
   nft?: {
     owner: string

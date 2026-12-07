@@ -32,11 +32,19 @@
               <h1 i18n>{{ item.collection?.singleName }} {{ item.tokenId }}</h1>
             }
 
+            <!-- The Ethscription number sits beside the hash, or below it when there's no room -->
             <div class="hash-id">
-              <span>Provenance Hash: </span>
-              <a [href]="explorerUrl + '/tx/' + item.hashId" target="_blank">
-                <app-address [address]="item.hashId" />
-              </a>
+              <span>
+                <span>Provenance Hash: </span>
+                <a [href]="explorerUrl + '/tx/' + item.hashId" target="_blank">
+                  <app-address [address]="item.hashId" />
+                </a>
+              </span>
+              @if (item.ethscriptionNumber) {
+                <a [href]="'https://ethscriptions.com/ethscriptions/' + item.hashId" target="_blank">
+                  Ethscription #{{ item.ethscriptionNumber }}
+                </a>
+              }
             </div>
 
             @if (description$ | async; as description) {

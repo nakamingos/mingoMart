@@ -101,6 +101,12 @@ app-auction {
     }
 
     .hash-id {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      column-gap: 2rem;
+      row-gap: .5rem;
+
       font-size: 1.2rem;
       font-weight: 600;
       padding: .5rem 0 1.5rem;

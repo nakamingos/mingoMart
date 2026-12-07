@@ -1169,7 +1169,7 @@ export class DataService {
               consensus
             });
 
-            return { ...marketItem, consensus };
+            return { ...marketItem, consensus, ethscriptionNumber: apiItem.ethscription_number ?? null };
           });
         }),
         catchError((err) => {
