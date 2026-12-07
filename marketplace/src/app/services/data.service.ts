@@ -996,6 +996,7 @@ export class DataService {
 
           imageUri: result.attachment_path ? `${baseUrl}${result.attachment_path}` : result.content_uri,
           creator: result.creator,
+          externalHistory: externalHistory(result),
 
           collection: {
             singleName: 'Ethscription',
@@ -1592,4 +1593,40 @@ export class DataService {
     if (error) return '';
     return data[0]?.sha || '';
   }
+}
+
+/**
+ * An ethscription's creation and transfers from the ethscriptions API, newest first, as transaction
+ * history rows. Its first transfer (in its own creation transaction) is the creation. The API
+ * doesn't say what ETH changed hands, so there are no amounts.
+ */
+function externalHistory(result: any): Event[] | null {
+  const transfers: any[] = Array.isArray(result?.ethscription_transfers) ? result.ethscription_transfers : [];
+  if (!transfers.length) return null;
+
+  const order = (t: any) => [Number(t.block_number), Number(t.transaction_index), Number(t.transfer_index ?? 0)];
+  const sorted = [...transfers].sort((a, b) => {
+    const [x, y] = [order(a), order(b)];
+    return y[0] - x[0] || y[1] - x[1] || y[2] - x[2];
+  });
+
+  return sorted.map((t) => {
+    const created = t.transaction_hash === result.transaction_hash && Number(t.transfer_index ?? 0) === 0;
+    return {
+      blockHash: t.block_blockhash ?? '',
+      blockNumber: t.block_number != null ? Number(t.block_number) : null,
+      blockTimestamp: t.block_timestamp ? new Date(Number(t.block_timestamp) * 1000).toISOString() : null,
+      from: (t.from_address ?? '').toLowerCase(),
+      to: (t.to_address ?? '').toLowerCase(),
+      hashId: result.transaction_hash,
+      sha: (result.content_sha ?? '').replace('0x', ''),
+      id: 0,
+      txHash: t.transaction_hash,
+      txId: `${t.transaction_hash}-${t.transfer_index ?? 0}`,
+      txIndex: t.transaction_index != null ? String(t.transaction_index) : null,
+      value: null,
+      type: created ? 'created' : 'transfer',
+      venue: 'native-ethscriptions',
+    } as Event;
+  });
 }

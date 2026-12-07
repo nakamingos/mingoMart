@@ -32,9 +32,13 @@
               <td>
                 <div class="cell-inner">
                   @if (event.from !== ZERO_ADDRESS) {
-                    <a [routerLink]="['/', 'curated', event.slug, 'market', 'owned']" [queryParams]="{ address: event.from }">
+                    @if (event.slug) {
+                      <a [routerLink]="['/', 'curated', event.slug, 'market', 'owned']" [queryParams]="{ address: event.from }">
+                        <app-address [address]="event.from" />
+                      </a>
+                    } @else {
                       <app-address [address]="event.from" />
-                    </a>
+                    }
                     <app-address-venue-logo [address]="event.from" />
                   } @else {
                     <ng-template [ngTemplateOutlet]="placeholderCell" />
@@ -45,9 +49,13 @@
               <td>
                 <div class="cell-inner">
                   @if (event.to !== ZERO_ADDRESS) {
-                    <a [routerLink]="['/', 'curated', event.slug, 'market', 'owned']" [queryParams]="{ address: event.to }">
+                    @if (event.slug) {
+                      <a [routerLink]="['/', 'curated', event.slug, 'market', 'owned']" [queryParams]="{ address: event.to }">
+                        <app-address [address]="event.to" />
+                      </a>
+                    } @else {
                       <app-address [address]="event.to" />
-                    </a>
+                    }
                     <app-address-venue-logo [address]="event.to" />
                   } @else {
                     <ng-template [ngTemplateOutlet]="placeholderCell" />

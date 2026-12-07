@@ -28,8 +28,11 @@
           <div class="title-wrapper">
             @if (name$ | async; as name) {
               <h1 i18n>{{ name }}</h1>
-            } @else {
+            } @else if (item.isSupported) {
               <h1 i18n>{{ item.collection?.singleName }} {{ item.tokenId }}</h1>
+            } @else {
+              <!-- Outside our collections the number is the ethscription number -->
+              <h1 i18n>{{ item.collection?.singleName }} #{{ item.tokenId }}</h1>
             }
 
             <!-- The Ethscription number sits beside the hash, or below it when there's no room -->
@@ -40,7 +43,7 @@
                   <app-address [address]="item.hashId" />
                 </a>
               </span>
-              @if (item.ethscriptionNumber) {
+              @if (item.ethscriptionNumber && item.isSupported) {
                 <a [href]="'https://ethscriptions.com/ethscriptions/' + item.hashId" target="_blank">
                   Ethscription #{{ item.ethscriptionNumber }}
                 </a>

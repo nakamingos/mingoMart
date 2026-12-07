@@ -41,6 +41,11 @@ export interface MarketItem {
   consensus?: boolean
   /** The item's number among all Ethscriptions (from the Ethscriptions API, with the owner check) */
   ethscriptionNumber?: string | null
+  /**
+   * For an ethscription outside our collections: its creation and transfers, from the ethscriptions
+   * API (newest first), shown as its transaction history
+   */
+  externalHistory?: Event[] | null
 
   nft?: {
     owner: string

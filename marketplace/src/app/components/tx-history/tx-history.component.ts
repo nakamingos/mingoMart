@@ -55,12 +55,15 @@ export class TxHistoryComponent implements OnChanges {
 
   @Input() item!: MarketItem;
 
-  private fetchTxHistory = new BehaviorSubject<string | null>(null);
+  private fetchTxHistory = new BehaviorSubject<MarketItem | null>(null);
   fetchTxHistory$ = this.fetchTxHistory.asObservable();
 
   tokenSales$ = this.fetchTxHistory$.pipe(
-    filter((hashId) => !!hashId),
-    switchMap((hashId) => this.dataSvc.fetchSingleTokenEvents(hashId!)),
+    filter((item) => !!item?.hashId),
+    // An ethscription outside our collections brings its own history (from the ethscriptions API)
+    switchMap((item) => item!.externalHistory
+      ? of(item!.externalHistory)
+      : this.dataSvc.fetchSingleTokenEvents(item!.hashId)),
     catchError(error => {
       console.error('Error fetching transaction history', error);
       return of(null);
@@ -105,7 +108,7 @@ export class TxHistoryComponent implements OnChanges {
 
   ngOnChanges(changes: SimpleChanges): void {
     if (changes.item && changes.item.currentValue) {
-      this.fetchTxHistory.next(this.item.hashId);
+      this.fetchTxHistory.next(this.item);
     }
   }
 }
