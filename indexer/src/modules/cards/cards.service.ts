@@ -13,6 +13,12 @@ const CACHE_TTL_MS = 60 * 60 * 1000;
 /** How long to wait when checking whether a card image is already in storage */
 const STORED_CHECK_TIMEOUT_MS = 2000;
 
+/**
+ * Card images made before this are out of date and made again before use. Move it forward after
+ * changing how cards look (ImageService).
+ */
+const CARD_DESIGN_SINCE = Date.parse('2026-12-07T05:32:00Z');
+
 interface Cached {
   value: string;
   timestamp: number;
@@ -135,9 +141,10 @@ export class CardsService {
   }
 
   /**
-   * The public URL of a card image in storage (static/cards/<filename>). Made within the last
-   * hour: used as is. Made before: used right away, and made again in the background. Never made:
-   * made now (the site's poster if that fails).
+   * The public URL of a card image in storage (static/cards/<filename>), tagged with when it was
+   * made so link-preview sites fetch it again after it changes. Made within the last hour: used as
+   * is. Made before: used right away, and made again in the background. Never made, or made before
+   * the current design: made now (the site's poster if that fails).
    */
   private async cardImageUrl(filename: string, build: () => Promise<Buffer>): Promise<string> {
     const cached = this.fromCache(this.images, filename);
@@ -145,7 +152,8 @@ export class CardsService {
 
     const url = this.getPublicStorageUrl(`static/cards/${filename}`);
     const making = this.makeCardImage(filename, url, build);
-    if (await this.isStored(url)) return url;
+    const storedAt = await this.storedAt(url);
+    if (storedAt !== null && storedAt >= CARD_DESIGN_SINCE) return `${url}?v=${storedAt}`;
     return making;
   }
 
@@ -157,8 +165,9 @@ export class CardsService {
     making = (async () => {
       try {
         await this.storageSvc.uploadCardImage(await build(), filename, 'png');
-        this.toCache(this.images, filename, url);
-        return url;
+        const versioned = `${url}?v=${Date.now()}`;
+        this.toCache(this.images, filename, versioned);
+        return versioned;
       } catch (error) {
         console.error(`Failed to make card image ${filename}:`, error);
         return `${siteUrl()}/poster.png`;
@@ -170,12 +179,15 @@ export class CardsService {
     return making;
   }
 
-  private async isStored(url: string): Promise<boolean> {
+  /** When the card image in storage was made (ms), or null if there isn't one */
+  private async storedAt(url: string): Promise<number | null> {
     try {
       const response = await fetch(url, { method: 'HEAD', signal: AbortSignal.timeout(STORED_CHECK_TIMEOUT_MS) });
-      return response.ok;
+      if (!response.ok) return null;
+      const modified = Date.parse(response.headers.get('last-modified') ?? '');
+      return Number.isNaN(modified) ? null : modified;
     } catch {
-      return false;
+      return null;
     }
   }
 

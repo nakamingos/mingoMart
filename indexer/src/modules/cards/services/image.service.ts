@@ -10,6 +10,31 @@ import path from 'path';
 import { siteHost } from '@/utils/site-url';
 
 const PUBLIC_SUPABASE_URL = 'https://oafirqjkcmgmjononxiy.supabase.co';
+
+/**
+ * Draws art as large as fits in the box without stretching it: centred across, and at the bottom
+ * of the box (standing on the card's bottom bar) or in the middle.
+ */
+function drawFitted(
+  ctx: CanvasRenderingContext2D,
+  img: Image,
+  x: number,
+  y: number,
+  width: number,
+  height: number,
+  place: 'bottom' | 'center',
+) {
+  if (!img.width || !img.height) {
+    ctx.drawImage(img, x, y, width, height);
+    return;
+  }
+  const scale = Math.min(width / img.width, height / img.height);
+  const drawnWidth = Math.round(img.width * scale);
+  const drawnHeight = Math.round(img.height * scale);
+  const left = x + Math.round((width - drawnWidth) / 2);
+  const top = place === 'bottom' ? y + height - drawnHeight : y + Math.round((height - drawnHeight) / 2);
+  ctx.drawImage(img, left, top, drawnWidth, drawnHeight);
+}
 const RARITY_TRAIT_MAX_WIDTH_RATIO = 0.6;
 
 function splitRarityTraitText(value: string, ctx: CanvasRenderingContext2D, maxWidth: number): string[] {
@@ -154,7 +179,7 @@ export class ImageService implements OnModuleInit {
           const imageSize = 400;
           const x = canvasWidth / 2 - imageSize / 2;
           const y = bottomBarPos - imageSize;
-          ctx.drawImage(img, x, y, imageSize, imageSize);
+          drawFitted(ctx, img, x, y, imageSize, imageSize, 'bottom');
           resolve();
         };
         img.onerror = reject;
@@ -233,7 +258,7 @@ export class ImageService implements OnModuleInit {
         const collectionImage = new Image();
         await new Promise<void>((resolve, reject) => {
           collectionImage.onload = () => {
-            ctx.drawImage(collectionImage, logoX, logoY, logoSize, logoSize);
+            drawFitted(ctx, collectionImage, logoX, logoY, logoSize, logoSize, 'center');
             resolve();
           };
           collectionImage.onerror = () => {
@@ -283,7 +308,7 @@ export class ImageService implements OnModuleInit {
             const img = new Image();
             await new Promise<void>((resolve, reject) => {
               img.onload = () => {
-                ctx.drawImage(img, x, startY, itemSize, itemSize);
+                drawFitted(ctx, img, x, startY, itemSize, itemSize, 'bottom');
                 resolve();
               };
               img.onerror = reject;

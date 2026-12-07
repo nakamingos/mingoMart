@@ -9,7 +9,9 @@ const data = {
   attributes: { values: { Eyes: 'Red' } },
 };
 
-function setup(stored: boolean) {
+const MADE_AT = 'Mon, 07 Dec 2026 06:00:00 GMT';
+
+function setup(stored: boolean, lastModified = MADE_AT) {
   let finishImage: (buffer: Buffer) => void = () => {};
   const imgSvc = {
     generateSocialShareImage: jest.fn(() => new Promise<Buffer>((resolve) => { finishImage = resolve; })),
@@ -18,7 +20,7 @@ function setup(stored: boolean) {
     getEthscriptionWithCollectionAndAttributes: jest.fn(async () => data),
     uploadCardImage: jest.fn(async () => {}),
   };
-  const fetchMock = jest.fn(async () => ({ ok: stored }));
+  const fetchMock = jest.fn(async () => ({ ok: stored, headers: new Headers({ 'last-modified': lastModified }) }));
   global.fetch = fetchMock as unknown as typeof fetch;
 
   const cards = new CardsService(imgSvc as any, storageSvc as any);
@@ -35,7 +37,7 @@ describe('CardsService link previews', () => {
     const { cards, imgSvc, storageSvc, finishImage } = setup(true);
 
     const html = await cards.generateEthscriptionCard(hashId);
-    expect(html).toContain(`content="${imageUrl}"`);
+    expect(html).toContain(`content="${imageUrl}?v=${Date.parse(MADE_AT)}"`);
     expect(html).toContain('<title>Bird #7 | Mingo Mart</title>');
     expect(imgSvc.generateSocialShareImage).toHaveBeenCalledTimes(1);
     expect(storageSvc.uploadCardImage).not.toHaveBeenCalled();
@@ -54,8 +56,20 @@ describe('CardsService link previews', () => {
     expect(done).toBe(false);
 
     finishImage(Buffer.from('png'));
-    expect(await pending).toContain(`content="${imageUrl}"`);
+    expect(await pending).toMatch(new RegExp(`content="${imageUrl}\\?v=\\d+"`));
     expect(storageSvc.uploadCardImage).toHaveBeenCalledTimes(1);
+  });
+
+  it('waits for a new card image when the stored one is from an older design', async () => {
+    const { cards, finishImage } = setup(true, 'Mon, 07 Dec 2026 05:00:00 GMT');
+
+    let done = false;
+    const pending = cards.generateEthscriptionCard(hashId).then((html) => { done = true; return html; });
+    await settle();
+    expect(done).toBe(false);
+
+    finishImage(Buffer.from('png'));
+    expect(await pending).not.toContain(`v=${Date.parse('Mon, 07 Dec 2026 05:00:00 GMT')}`);
   });
 
   it('reuses the page for an hour', async () => {
