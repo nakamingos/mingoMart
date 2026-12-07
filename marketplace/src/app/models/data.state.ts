@@ -30,6 +30,8 @@ export interface Collection {
   type?: 'nft' | 'inscription';
   /** When the indexer last rewrote the collection's attributes file (e.g. with new ranks) */
   attributesUpdatedAt?: string | null;
+  /** Where item ranks come from; 'none' means the collection has no ranks */
+  rarity?: 'none' | 'openrarity' | 'metadata';
 
   // Arrays
   adminAddress?: string[];

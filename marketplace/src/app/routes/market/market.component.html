@@ -22,6 +22,7 @@
                 <app-market-sorts
                   [marketType]="marketType"
                   [activeSort]="(activeSort$ | async)!"
+                  [hasRanks]="$safeNavigationMigration((activeCollection$ | async)?.rarity) !== 'none'"
                 />
               </div>
 

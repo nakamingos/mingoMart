@@ -30,6 +30,8 @@ export class MarketSortsComponent {
 
   marketType = input.required<MarketType>();
   activeSort = input.required<SortOption>();
+  /** Off for collections without ranks: no rank sorts */
+  hasRanks = input<boolean>(true);
 
   sorts = signal<SortOption[]>([]);
   activeSortOption = signal<SortOption | null>(null);
@@ -42,9 +44,11 @@ export class MarketSortsComponent {
     effect(() => {
       const marketType = this.marketType();
       const activeSort = this.activeSort();
+      const hasRanks = this.hasRanks();
 
       untracked(() => {
-        this.sorts.set(marketSorts[marketType]);
+        const rankSorts = [SortOption.RANK_LOW, SortOption.RANK_HIGH];
+        this.sorts.set(marketSorts[marketType].filter((sort) => hasRanks || !rankSorts.includes(sort)));
         this.activeSortOption.set(activeSort || null);
       });
     });

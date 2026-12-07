@@ -1,17 +1,19 @@
+<!-- Only when there's a choice to make -->
+@if (sorts().length > 1) {
+  <div class="sort-wrapper">
+    <div class="label">Sort:</div>
 
-<div class="sort-wrapper">
-  <div class="label">Sort:</div>
+    <ng-select
+      fitDropdown
+      class="sort"
+      [ngModel]="activeSortOption()"
+      (change)="setSort($event)"
+      [searchable]="false"
+      [clearable]="false">
 
-  <ng-select
-    fitDropdown
-    class="sort"
-    [ngModel]="activeSortOption()"
-    (change)="setSort($event)"
-    [searchable]="false"
-    [clearable]="false">
-
-    @for (sort of sorts(); track sort) {
-      <ng-option [value]="sort">{{ sortLabels[sort] }}</ng-option>
-    }
-  </ng-select>
-</div>
+      @for (sort of sorts(); track sort) {
+        <ng-option [value]="sort">{{ sortLabels[sort] }}</ng-option>
+      }
+    </ng-select>
+  </div>
+}
