@@ -17,7 +17,7 @@ const STORED_CHECK_TIMEOUT_MS = 2000;
  * Card images made before this are out of date and made again before use. Move it forward after
  * changing how cards look (ImageService).
  */
-const CARD_DESIGN_SINCE = Date.parse('2026-12-07T05:32:00Z');
+const CARD_DESIGN_SINCE = Date.parse('2026-12-07T05:55:00Z');
 
 interface Cached {
   value: string;

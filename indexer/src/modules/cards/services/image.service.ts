@@ -11,9 +11,12 @@ import { siteHost } from '@/utils/site-url';
 
 const PUBLIC_SUPABASE_URL = 'https://oafirqjkcmgmjononxiy.supabase.co';
 
+/** Where the item card's logo sits (the art keeps clear of it) */
+const CARD_LOGO = { x: 35, width: 296 };
+
 /**
- * Draws art as large as fits in the box without stretching it: centred across, and at the bottom
- * of the box (standing on the card's bottom bar) or in the middle.
+ * Draws art as large as fits in the box without stretching it: centred across or at the left, and
+ * at the bottom of the box (standing on the card's bottom bar) or in the middle.
  */
 function drawFitted(
   ctx: CanvasRenderingContext2D,
@@ -23,6 +26,7 @@ function drawFitted(
   width: number,
   height: number,
   place: 'bottom' | 'center',
+  across: 'center' | 'left' = 'center',
 ) {
   if (!img.width || !img.height) {
     ctx.drawImage(img, x, y, width, height);
@@ -31,7 +35,7 @@ function drawFitted(
   const scale = Math.min(width / img.width, height / img.height);
   const drawnWidth = Math.round(img.width * scale);
   const drawnHeight = Math.round(img.height * scale);
-  const left = x + Math.round((width - drawnWidth) / 2);
+  const left = across === 'left' ? x : x + Math.round((width - drawnWidth) / 2);
   const top = place === 'bottom' ? y + height - drawnHeight : y + Math.round((height - drawnHeight) / 2);
   ctx.drawImage(img, left, top, drawnWidth, drawnHeight);
 }
@@ -179,7 +183,19 @@ export class ImageService implements OnModuleInit {
           const imageSize = 400;
           const x = canvasWidth / 2 - imageSize / 2;
           const y = bottomBarPos - imageSize;
-          drawFitted(ctx, img, x, y, imageSize, imageSize, 'bottom');
+          if (img.width > img.height) {
+            // Wide art stays as tall as square art and grows to the right, up to the same strip of
+            // pink at the card's edge as above the art; wider still, it also grows left, up to that
+            // strip beside the logo, and only then gets smaller
+            const strip = y - topBarHeight;
+            const right = canvasWidth - strip;
+            const leftmost = CARD_LOGO.x + CARD_LOGO.width + strip;
+            const fullWidth = Math.round(img.width * imageSize / img.height);
+            const left = Math.max(leftmost, Math.min(x, right - fullWidth));
+            drawFitted(ctx, img, left, y, right - left, imageSize, 'bottom', 'left');
+          } else {
+            drawFitted(ctx, img, x, y, imageSize, imageSize, 'bottom');
+          }
           resolve();
         };
         img.onerror = reject;
@@ -194,9 +210,9 @@ export class ImageService implements OnModuleInit {
         logo.onload = () => {
           ctx.drawImage(
             logo,
-            35,
+            CARD_LOGO.x,
             topBarHeight + 35,
-            296,
+            CARD_LOGO.width,
             60
           );
           resolve();

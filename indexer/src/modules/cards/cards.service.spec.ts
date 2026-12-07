@@ -9,7 +9,7 @@ const data = {
   attributes: { values: { Eyes: 'Red' } },
 };
 
-const MADE_AT = 'Mon, 07 Dec 2026 06:00:00 GMT';
+const MADE_AT = 'Mon, 07 Dec 2026 23:00:00 GMT';
 
 function setup(stored: boolean, lastModified = MADE_AT) {
   let finishImage: (buffer: Buffer) => void = () => {};
