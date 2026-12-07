@@ -37,7 +37,9 @@
                         <app-address [address]="event.from" />
                       </a>
                     } @else {
-                      <app-address [address]="event.from" />
+                      <a [href]="explorerUrl + '/address/' + event.from" target="_blank" rel="noopener">
+                        <app-address [address]="event.from" />
+                      </a>
                     }
                     <app-address-venue-logo [address]="event.from" />
                   } @else {
@@ -54,7 +56,9 @@
                         <app-address [address]="event.to" />
                       </a>
                     } @else {
-                      <app-address [address]="event.to" />
+                      <a [href]="explorerUrl + '/address/' + event.to" target="_blank" rel="noopener">
+                        <app-address [address]="event.to" />
+                      </a>
                     }
                     <app-address-venue-logo [address]="event.to" />
                   } @else {

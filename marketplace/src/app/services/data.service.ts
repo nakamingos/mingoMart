@@ -1004,6 +1004,13 @@ export class DataService {
           },
         };
 
+        // Held in escrow (ours or another market's), bridged or auctioned, as for our own items
+        item.isSupported = false;
+        item.isEscrowed = item.owner === environment.marketAddress;
+        item.escrowVenue = getExternalEscrow(item.owner)?.venue ?? null;
+        item.isBridged = item.owner === environment.bridgeAddress;
+        item.isAuctioned = item.owner === environment.auctionHouseAddress;
+
         return item;
       }),
       catchError((err) => {
