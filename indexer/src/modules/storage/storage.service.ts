@@ -609,6 +609,90 @@ export class StorageService {
     if (data) Logger.log('Uploaded attributes file', `${fileName}`);
   }
 
+  /** Collections and their rarity settings (rarity service) */
+  async getRarityCollections(): Promise<any[]> {
+    const { data, error } = await this.supabase
+      .from('collections' + this.suffix)
+      .select('slug, rarity, ignoredTraitFilters, ignoredTraitFiltersForCounts, rarityFingerprint')
+      .order('slug');
+    if (error) throw error;
+    return data ?? [];
+  }
+
+  /** A short hash of a collection's traits, computed in the database */
+  async getAttributesFingerprint(slug: string): Promise<string> {
+    const { data, error } = await this.supabase.rpc('attributes_fingerprint', { p_slug: slug });
+    if (error) throw error;
+    return data as string;
+  }
+
+  /** Every item's traits and saved rank in a collection */
+  async getCollectionAttributes(slug: string): Promise<{ sha: string; tokenId: number | null; values: any; rank: number | null }[]> {
+    const rows: any[] = [];
+    const pageSize = 1000;
+    for (let from = 0; ; from += pageSize) {
+      const { data, error } = await this.supabase
+        .from('attributes')
+        .select('sha, tokenId, values, rank')
+        .eq('slug', slug)
+        .order('sha')
+        .range(from, from + pageSize - 1);
+      if (error) throw error;
+      rows.push(...(data ?? []));
+      if (!data || data.length < pageSize) break;
+    }
+    return rows;
+  }
+
+  /** Saves items' ranks; returns how many changed */
+  async setAttributeRanks(ranks: { sha: string; rank: number | null }[]): Promise<number> {
+    let changed = 0;
+    for (let i = 0; i < ranks.length; i += 1000) {
+      const { data, error } = await this.supabase.rpc('set_attribute_ranks', { p_ranks: ranks.slice(i, i + 1000) });
+      if (error) throw error;
+      changed += Number(data) || 0;
+    }
+    return changed;
+  }
+
+  /** The attributes file's version tag in storage, or null if there's no file */
+  async getAttributesFileTag(slug: string): Promise<string | null> {
+    const name = `${slug}_attributes.json`;
+    const { data, error } = await this.supabase.storage.from('data').list('', { search: name, limit: 10 });
+    if (error) throw error;
+    const file = data?.find((object) => object.name === name);
+    if (!file) return null;
+    return String(file.metadata?.eTag ?? file.updated_at ?? '') || null;
+  }
+
+  /** The attributes file the site reads (sha → [{ k, v }]) */
+  async downloadAttributesFile(slug: string): Promise<Record<string, { k: string; v: unknown }[]>> {
+    const { data, error } = await this.supabase.storage.from('data').download(`${slug}_attributes.json`);
+    if (error) throw error;
+    return JSON.parse(await data.text());
+  }
+
+  /** Replaces the attributes file the site reads */
+  async replaceAttributesFile(slug: string, file: Record<string, { k: string; v: unknown }[]>) {
+    const { error } = await this.supabase.storage
+      .from('data')
+      .upload(`${slug}_attributes.json`, Buffer.from(JSON.stringify(file)), {
+        upsert: true,
+        contentType: 'application/json',
+        cacheControl: '3600',
+      });
+    if (error) throw error;
+  }
+
+  /** Records a collection's rarity state; attributesUpdatedAt tells browsers to fetch the attributes file again */
+  async updateCollectionRarityState(slug: string, rarityFingerprint: string, attributesUpdatedAt?: Date) {
+    const { error } = await this.supabase
+      .from('collections' + this.suffix)
+      .update({ rarityFingerprint, ...(attributesUpdatedAt ? { attributesUpdatedAt } : {}) })
+      .eq('slug', slug);
+    if (error) throw error;
+  }
+
   /**
    * Checks if a collection is minting and minting is enabled
    * @param slug - The slug of the collection

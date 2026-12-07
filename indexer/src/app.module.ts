@@ -18,6 +18,7 @@ import { ProcessingModule } from '@/modules/processing/processing.module';
 import { EvmModule } from '@/modules/evm/evm.module';
 import { CollectionAdminModule } from '@/modules/collection-admin/collection-admin.module';
 import { ExternalVenuesModule } from '@/modules/external-venues/external-venues.module';
+import { RarityModule } from '@/modules/rarity/rarity.module';
 
 import { AuctionsModule } from '@/modules/auctions/auctions.module';
 import { MarketplaceModule } from '@/modules/marketplace/marketplace.module';
@@ -54,6 +55,7 @@ import { CardsModule } from './modules/cards/cards.module';
     AuthModule,
     ProcessingModule,
     ExternalVenuesModule,
+    RarityModule,
 
     MarketplaceModule,
     PointsModule,
