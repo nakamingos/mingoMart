@@ -15,13 +15,23 @@
 
     background-color: rgba(var(--base-color), 1);
 
+    // Art is as tall as the square; wide art grows sideways (centred) instead of shrinking into
+    // the square, up to a margin at each side that clears the expand button
     .image-wrapper {
-      width: var(--inscription-size);
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
       height: var(--inscription-size);
+      max-width: calc(100% - 16rem);
+
+      @media (max-width: $mobile) {
+        max-width: calc(100% - 7rem);
+      }
 
       img {
         display: block;
-        width: 100%;
+        width: auto;
+        max-width: 100%;
         height: 100%;
         image-rendering: pixelated;
 
@@ -107,8 +117,8 @@
       height: 100vh;
 
       .image-wrapper {
-        width: 80%;
         height: 80%;
+        max-width: 80%;
       }
     }
 
@@ -117,8 +127,8 @@
         height: var(--billboard-height-expanded);
 
         .image-wrapper {
-          width: 100%;
           height: 100%;
+          max-width: 100%;
         }
       }
     }
