@@ -9,6 +9,7 @@ export type AppConfig = {
   notifications: NotificationsConfig;
   api: ApiConfig;
   opensea: OpenSeaConfig;
+  floored: FlooredConfig;
   supabase: SupabaseConfig;
 };
 
@@ -94,4 +95,9 @@ export type ApiConfig = {
 export type OpenSeaConfig = {
   apiKey: string | null;
   syncMinutes: number;
+};
+
+export type FlooredConfig = {
+  /** api.floored.app developer key (X-API-Key); without it Floored's new API is skipped */
+  apiKey: string | null;
 };

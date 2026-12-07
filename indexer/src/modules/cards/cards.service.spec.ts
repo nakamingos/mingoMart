@@ -23,7 +23,7 @@ function setup(stored: boolean, lastModified = MADE_AT) {
   const fetchMock = jest.fn(async () => ({ ok: stored, headers: new Headers({ 'last-modified': lastModified }) }));
   global.fetch = fetchMock as unknown as typeof fetch;
 
-  const cards = new CardsService(imgSvc as any, storageSvc as any);
+  const cards = new CardsService(imgSvc as any, storageSvc as any, {} as any);
   return { cards, imgSvc, storageSvc, fetchMock, finishImage: (buffer: Buffer) => finishImage(buffer) };
 }
 
@@ -84,40 +84,52 @@ describe('CardsService link previews', () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
-  it('makes a card for an ethscription outside our collections from api.ethscriptions.com', async () => {
-    const chainId = process.env.CHAIN_ID_L1;
-    process.env.CHAIN_ID_L1 = '1';
-    try {
-      const imgSvc = { generateEthscriptionShareImage: jest.fn(async () => Buffer.from('png')) };
-      const storageSvc = {
-        getEthscriptionWithCollectionAndAttributes: jest.fn(async () => null),
-        uploadCardImage: jest.fn(async () => {}),
-      };
-      global.fetch = jest.fn(async (url: string, init?: RequestInit) => {
-        if (init?.method === 'HEAD') return { ok: false, headers: new Headers() };
-        expect(url).toBe(`https://api.ethscriptions.com/v2/ethscriptions/${hashId}`);
-        return {
-          ok: true,
-          json: async () => ({ result: {
-            ethscription_number: '1000', block_timestamp: '1686900000', mimetype: 'text/plain',
-            content_uri: 'data:,hello%20world',
-          } }),
-        };
-      }) as unknown as typeof fetch;
+  it('makes a card for an ethscription outside our collections from the ethscriptions APIs', async () => {
+    const imgSvc = { generateEthscriptionShareImage: jest.fn(async () => Buffer.from('png')) };
+    const storageSvc = {
+      getEthscriptionWithCollectionAndAttributes: jest.fn(async () => null),
+      uploadCardImage: jest.fn(async () => {}),
+    };
+    const dataSvc = {
+      getEthscriptionByHashId: jest.fn(async () => ({
+        transaction_hash: hashId, ethscription_number: '1000', block_timestamp: '1686900000', mimetype: 'text/plain',
+        content_uri: 'data:,hello%20world',
+      })),
+    };
+    global.fetch = jest.fn(async () => ({ ok: false, headers: new Headers() })) as unknown as typeof fetch;
 
-      const cards = new CardsService(imgSvc as any, storageSvc as any);
-      const html = await cards.generateEthscriptionCard(hashId);
+    const cards = new CardsService(imgSvc as any, storageSvc as any, dataSvc as any);
+    const html = await cards.generateEthscriptionCard(hashId);
 
-      expect(html).toContain('<title>Ethscription #1000 | Mingo Mart</title>');
-      expect(imgSvc.generateEthscriptionShareImage).toHaveBeenCalledWith({
-        ethscriptionNumber: '1000',
-        inscribedAt: new Date(1686900000 * 1000),
-        mimetype: 'text/plain',
-        content: Buffer.from('hello world'),
-      });
-    } finally {
-      process.env.CHAIN_ID_L1 = chainId;
-    }
+    expect(html).toContain('<title>Ethscription #1000 | Mingo Mart</title>');
+    expect(imgSvc.generateEthscriptionShareImage).toHaveBeenCalledWith({
+      ethscriptionNumber: '1000',
+      collection: null,
+      inscribedAt: new Date(1686900000 * 1000),
+      mimetype: 'text/plain',
+      content: Buffer.from('hello world'),
+    });
+  });
+
+  it('shows the collection Floored has an outside item in', async () => {
+    const imgSvc = { generateEthscriptionShareImage: jest.fn(async () => Buffer.from('png')) };
+    const storageSvc = { getEthscriptionWithCollectionAndAttributes: jest.fn(async () => null), uploadCardImage: jest.fn(async () => {}) };
+    const dataSvc = {
+      getEthscriptionByHashId: jest.fn(async () => ({
+        transaction_hash: hashId, ethscription_number: '353416', block_timestamp: '1686900000', mimetype: 'image/png',
+        collection_item: { slug: 'phunks', collectionName: 'Phunks', name: null, index: 7, totalSupply: 10000 },
+      })),
+    };
+    global.fetch = jest.fn(async () => ({ ok: false, headers: new Headers() })) as unknown as typeof fetch;
+
+    const html = await new CardsService(imgSvc as any, storageSvc as any, dataSvc as any).generateEthscriptionCard(hashId);
+
+    expect(dataSvc.getEthscriptionByHashId).toHaveBeenCalledWith(hashId, expect.objectContaining({ flooredFirst: true }));
+    expect(html).toContain('<title>Phunks #7 | Mingo Mart</title>');
+    expect(imgSvc.generateEthscriptionShareImage).toHaveBeenCalledWith(expect.objectContaining({
+      ethscriptionNumber: '353416',
+      collection: { name: 'Phunks', itemNumber: 7 },
+    }));
   });
 
   it('escapes names', async () => {

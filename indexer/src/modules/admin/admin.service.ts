@@ -114,8 +114,8 @@ export class AdminService implements OnModuleInit {
    * @param hashId - The hash ID of the ethscription item
    */
   async reIndexEthscriptionItemAndTransfers(hashId: string) {
-    const ethscription = await this.dataSvc.getEthscriptionByHashId(hashId);
-    const transfers = ethscription.ethscription_transfers;
+    const ethscription = await this.dataSvc.getEthscriptionByHashId(hashId, { withTransfers: true });
+    const transfers = ethscription?.ethscription_transfers ?? [];
 
     for (const transfer of transfers) {
       // This indexer's own endpoint, so it re-indexes on the chain this instance serves

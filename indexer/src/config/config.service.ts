@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 
-import { AppConfig, ChainConfig, SupabaseConfig, Features, ApiConfig, NotificationsConfig, RelayConfig, OpenSeaConfig } from './models/configuration.types';
+import { AppConfig, ChainConfig, SupabaseConfig, Features, ApiConfig, NotificationsConfig, RelayConfig, OpenSeaConfig, FlooredConfig } from './models/configuration.types';
 
 @Injectable()
 export class AppConfigService {
@@ -51,6 +51,10 @@ export class AppConfigService {
 
   get opensea() {
     return this.configService.get('app.opensea') as OpenSeaConfig;
+  }
+
+  get floored() {
+    return this.configService.get('app.floored') as FlooredConfig;
   }
 
   get features() {

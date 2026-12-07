@@ -21,6 +21,8 @@ export const validationSchema = Joi.object({
   OPENSEA_LISTINGS: Joi.number().valid(0, 1).default(0),
   OPENSEA_API_KEY: Joi.string().optional(),
   OPENSEA_SYNC_MINUTES: Joi.number().min(1).default(5),
+  // Floored's API (api.floored.app): ethscription lookups and the collections Floored knows
+  FLOORED_API_KEY: Joi.string().optional(),
 
   // Supabase
   SUPABASE_URL: Joi.string().required(),
@@ -197,6 +199,10 @@ export default registerAs('app', (): AppConfig => {
     opensea: {
       apiKey: process.env.OPENSEA_API_KEY || null,
       syncMinutes: Number(process.env.OPENSEA_SYNC_MINUTES) || 5,
+    },
+
+    floored: {
+      apiKey: process.env.FLOORED_API_KEY || null,
     },
   };
 

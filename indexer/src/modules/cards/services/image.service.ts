@@ -252,6 +252,8 @@ export class ImageService implements OnModuleInit {
    */
   async generateEthscriptionShareImage(data: {
     ethscriptionNumber: string | number;
+    /** For an item in a collection Floored knows: the collection's name and the item's number */
+    collection?: { name: string; itemNumber: string | number | null } | null;
     inscribedAt: Date | null;
     mimetype: string | null;
     content: Buffer | null;
@@ -273,8 +275,8 @@ export class ImageService implements OnModuleInit {
     ];
 
     return this.renderItemCard({
-      label: 'ETHSCRIPTION',
-      number: `#${data.ethscriptionNumber}`,
+      label: data.collection ? cardText(data.collection.name) : 'ETHSCRIPTION',
+      number: `#${data.collection?.itemNumber ?? data.ethscriptionNumber}`,
       art,
       text,
       placeholder: format,

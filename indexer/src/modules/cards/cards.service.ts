@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 
 import { StorageService } from '@/modules/storage/storage.service';
+import { ApiEthscription, DataService } from '@/modules/shared/services/data.service';
 import { ImageService } from './services/image.service';
 import { rarityData } from '@/modules/notifs/constants/rarity';
 import { siteUrl } from '@/utils/site-url';
@@ -10,9 +11,8 @@ const PUBLIC_SUPABASE_URL = 'https://oafirqjkcmgmjononxiy.supabase.co';
 /** How long a card page or image is reused before it's made again */
 const CACHE_TTL_MS = 60 * 60 * 1000;
 
-/** api.ethscriptions.com, for ethscriptions outside our collections (mainnet only) */
-const ETHSCRIPTIONS_API = 'https://api.ethscriptions.com/v2/ethscriptions';
-const ETHSCRIPTIONS_API_TIMEOUT_MS = 3000;
+/** How long each ethscriptions API gets, for ethscriptions outside our collections */
+const ETHSCRIPTIONS_API_TIMEOUT_MS = 2500;
 
 /** How long to wait when checking whether a card image is already in storage */
 const STORED_CHECK_TIMEOUT_MS = 2000;
@@ -30,17 +30,8 @@ interface Cached {
 
 type EthscriptionData = Awaited<ReturnType<StorageService['getEthscriptionWithCollectionAndAttributes']>>;
 
-/** The parts of an api.ethscriptions.com ethscription the card uses */
-interface EthscriptionsApiItem {
-  ethscription_number?: string | number;
-  block_timestamp?: string | number;
-  mimetype?: string;
-  b64_content?: string;
-  content_uri?: string;
-}
-
 /** An ethscription's content, from the API's base64 copy or its data URI */
-function ethscriptionContent(item: EthscriptionsApiItem): Buffer | null {
+function ethscriptionContent(item: ApiEthscription): Buffer | null {
   if (item.b64_content) return Buffer.from(item.b64_content, 'base64');
   const uri = item.content_uri ?? '';
   const comma = uri.indexOf(',');
@@ -69,6 +60,7 @@ export class CardsService {
   constructor(
     private readonly imgSvc: ImageService,
     private readonly storageSvc: StorageService,
+    private readonly dataSvc: DataService,
   ) {}
 
   /**
@@ -110,23 +102,33 @@ export class CardsService {
   }
 
   /**
-   * Link preview page for an ethscription outside our collections, from api.ethscriptions.com:
-   * "Ethscription #<number>", with a card of its art (or text), when it was inscribed and its format
+   * Link preview page for an ethscription outside our collections, from the ethscriptions APIs:
+   * "Ethscription #<number>", with a card of its art (or text), when it was inscribed and its format.
+   * An item in a collection Floored knows shows the collection's name and its number in it.
    */
   private async generateOtherEthscriptionCard(hashId: string): Promise<string> {
     const key = `details-${hashId}`;
-    const ethscription = await this.fetchFromEthscriptionsApi(hashId);
+    // Floored first: it knows which collection an item is in
+    const ethscription = await this.dataSvc.getEthscriptionByHashId(hashId, {
+      timeoutMs: ETHSCRIPTIONS_API_TIMEOUT_MS,
+      flooredFirst: true,
+    });
     if (!ethscription?.ethscription_number) return this.generateFallbackHtml('ethscription', { hashId });
 
+    const item = ethscription.collection_item;
     const imageUrl = await this.cardImageUrl(`details-${hashId}.png`, () => this.imgSvc.generateEthscriptionShareImage({
       ethscriptionNumber: ethscription.ethscription_number,
+      collection: item ? { name: item.collectionName, itemNumber: item.index } : null,
       inscribedAt: ethscription.block_timestamp ? new Date(Number(ethscription.block_timestamp) * 1000) : null,
       mimetype: ethscription.mimetype ?? null,
       content: ethscriptionContent(ethscription),
     }));
 
+    const title = item
+      ? item.name || `${item.collectionName} #${item.index ?? ethscription.ethscription_number}`
+      : `Ethscription #${ethscription.ethscription_number}`;
     const html = this.generateSocialHtml({
-      title: `Ethscription #${ethscription.ethscription_number}`,
+      title,
       description: 'Mingo Mart 🦩 by NoMoreLabs',
       image: imageUrl,
       url: `/details/${hashId}`,
@@ -134,18 +136,6 @@ export class CardsService {
     });
     this.toCache(this.pages, key, html);
     return html;
-  }
-
-  private async fetchFromEthscriptionsApi(hashId: string): Promise<EthscriptionsApiItem | null> {
-    if (Number(process.env.CHAIN_ID_L1) !== 1) return null;
-    try {
-      const response = await fetch(`${ETHSCRIPTIONS_API}/${hashId}`, { signal: AbortSignal.timeout(ETHSCRIPTIONS_API_TIMEOUT_MS) });
-      if (!response.ok) return null;
-      const body = await response.json();
-      return body?.result ?? null;
-    } catch {
-      return null;
-    }
   }
 
   /**
