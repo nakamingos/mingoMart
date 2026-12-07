@@ -134,6 +134,9 @@ yarn wrangler login        # once
 yarn deploy:pages preview  # preview URL
 yarn deploy:pages          # production (Cloudflare Pages)
 ```
+Link previews: `marketplace/functions/[[path]].ts` (a Pages function) answers link-preview bots on
+item and collection pages with the relay's card page (`/cards/...`). `marketplace/public/_routes.json`
+keeps static files away from it. Add `?og-preview` to a page URL to see what bots get.
 
 ### Contracts
 ```bash

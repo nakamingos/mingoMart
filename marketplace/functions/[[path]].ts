@@ -1,0 +1,105 @@
+/**
+ * Link previews. When Discord, X, Telegram and other link-preview bots fetch an item or collection
+ * page, answer with the relay's card page (/cards/...: title, and a 1200×630 card image), instead
+ * of the site's generic tags and poster. Everyone else gets the site as usual.
+ *
+ * public/_routes.json keeps static files (anything with an extension) away from this function, so
+ * only page loads count toward the daily Functions limit.
+ *
+ * Add ?og-preview to a page's URL to see what the bots get.
+ */
+
+interface Context {
+  request: Request;
+  env: { RELAY_URL?: string };
+  next: () => Promise<Response>;
+}
+
+const RELAY_URL = 'https://relay.mingomart.nakamingos.io';
+
+/** Bots usually give up after a few seconds; the site's generic tags are better than nothing */
+const RELAY_TIMEOUT_MS = 6000;
+
+const PREVIEW_BOTS = [
+  'discordbot',
+  'twitterbot',
+  'facebookexternalhit',
+  'facebookcatalog',
+  'meta-externalagent',
+  'telegrambot',
+  'whatsapp',
+  'slackbot',
+  'linkedinbot',
+  'redditbot',
+  'skypeuripreview',
+  'snapchat',
+  'pinterest',
+  'applebot',
+  'iframely',
+  'embedly',
+  'mastodon',
+  'bluesky',
+  'signal',
+  'vkshare',
+  'googlebot',
+  'bingbot',
+];
+
+const HASH_ID = /^0x[0-9a-fA-F]{64}$/;
+const SLUG = /^[a-z0-9][a-z0-9-]*$/;
+const NOT_COLLECTIONS = new Set(['admin', 'details', 'market', 'curated']);
+
+export const onRequest = async ({ request, env, next }: Context): Promise<Response> => {
+  if (request.method !== 'GET' && request.method !== 'HEAD') return next();
+
+  const url = new URL(request.url);
+  const userAgent = (request.headers.get('user-agent') ?? '').toLowerCase();
+  const isBot = PREVIEW_BOTS.some((bot) => userAgent.includes(bot)) || url.searchParams.has('og-preview');
+  if (!isBot) return next();
+
+  const cardPath = cardPathFor(url.pathname);
+  if (!cardPath) return next();
+
+  try {
+    const response = await fetch(`${env.RELAY_URL || RELAY_URL}${cardPath}`, {
+      headers: { 'user-agent': 'MingoMart-LinkPreview/1.0' },
+      signal: AbortSignal.timeout(RELAY_TIMEOUT_MS),
+      cf: { cacheTtl: 300, cacheEverything: true },
+    } as RequestInit);
+    if (!response.ok) return next();
+
+    return new Response(request.method === 'HEAD' ? null : await response.text(), {
+      headers: {
+        'content-type': 'text/html; charset=UTF-8',
+        'cache-control': 'public, max-age=300',
+        'x-robots-tag': 'noindex',
+      },
+    });
+  } catch {
+    return next();
+  }
+};
+
+/** The relay's card for a site path, or null for pages without one */
+function cardPathFor(pathname: string): string | null {
+  let segments: string[];
+  try {
+    segments = pathname.split('/').filter(Boolean).map(decodeURIComponent);
+  } catch {
+    return null;
+  }
+  if (segments[0] === 'curated') segments.shift();
+
+  // /details/<hashId>
+  if (segments.length === 2 && segments[0] === 'details') {
+    return HASH_ID.test(segments[1]) ? `/cards/ethscription/${segments[1].toLowerCase()}` : null;
+  }
+
+  // /<slug> and /<slug>/market/<listing type>: the collection's card
+  const slug = segments[0];
+  const isCollectionPage = segments.length === 1 || (segments.length === 3 && segments[1] === 'market');
+  if (isCollectionPage && SLUG.test(slug) && !NOT_COLLECTIONS.has(slug)) {
+    return `/cards/collection/${slug}`;
+  }
+  return null;
+}

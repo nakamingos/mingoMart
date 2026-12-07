@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "include": [
+    "/*"
+  ],
+  "exclude": [
+    "/assets/*",
+    "/collections/*",
+    "/fonts/*",
+    "/icons/*",
+    "/venues/*",
+    "/*.js",
+    "/*.mjs",
+    "/*.css",
+    "/*.map",
+    "/*.json",
+    "/*.html",
+    "/*.txt",
+    "/*.xml",
+    "/*.webmanifest",
+    "/*.ico",
+    "/*.png",
+    "/*.jpg",
+    "/*.jpeg",
+    "/*.gif",
+    "/*.svg",
+    "/*.webp",
+    "/*.avif",
+    "/*.woff",
+    "/*.woff2",
+    "/*.ttf",
+    "/*.otf",
+    "/*.mp4",
+    "/*.webm",
+    "/*.wasm"
+  ]
+}
