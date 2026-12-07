@@ -68,3 +68,22 @@ component is still in the code, unused, so bringing it back starts there.
   (`groupActivity` in `app/components/recent-activity/activity-groups.ts`).
 - Check its queries against today's events table (off-chain OpenSea events, venues) before reusing
   them.
+
+## Collection stats
+
+Trading stats for each collection, for example on the collection page or in the market header:
+volume (all time, 30 days, 24 hours), number of sales, and top sales.
+
+**Already in the code:**
+- Database: `get_total_volume(start, end, slug)` (volume and sale count; escrow-market sales once,
+  plus ETH sent along with a transfer) and `fetch_top_sales(slug, limit)`, each with a `_sepolia`
+  version.
+- Site: `DataService.fetchStats(slug, days)` returns `{ totalVolume, topSales }`.
+  `StatsComponent` (`app/components/stats/`) is an unused stub that only prints them as JSON. The
+  `Collection.stats` field is unused, and the effect that loaded stats per collection is commented
+  out in `market-state.effects.ts`.
+
+**Things to handle:**
+- Time `get_total_volume` on prod first: it adds up over the events table, and the free plan's
+  cold cache and 3s anon timeout made Recent Activity slow before (see `fetch_events`).
+- Floor price, listed count and owner count would need new queries.
