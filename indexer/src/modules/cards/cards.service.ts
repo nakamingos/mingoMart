@@ -1,4 +1,4 @@
-import { Injectable, OnModuleInit } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 
 import { StorageService } from '@/modules/storage/storage.service';
 import { ImageService } from './services/image.service';
@@ -7,134 +7,116 @@ import { siteUrl } from '@/utils/site-url';
 
 const PUBLIC_SUPABASE_URL = 'https://oafirqjkcmgmjononxiy.supabase.co';
 
-interface CachedCard {
-  url: string;
+/** How long a card page or image is reused before it's made again */
+const CACHE_TTL_MS = 60 * 60 * 1000;
+
+/** How long to wait when checking whether a card image is already in storage */
+const STORED_CHECK_TIMEOUT_MS = 2000;
+
+interface Cached {
+  value: string;
   timestamp: number;
 }
 
-@Injectable()
-export class CardsService implements OnModuleInit {
+type EthscriptionData = Awaited<ReturnType<StorageService['getEthscriptionWithCollectionAndAttributes']>>;
 
-  private cardCache = new Map<string, CachedCard>();
-  private readonly CACHE_TTL_MS = 60 * 60 * 1000; // 1 hour in milliseconds
+/**
+ * Link preview pages for the site (served to Discord, X and other link-preview bots by the site's
+ * Pages function, marketplace/functions/[[path]].ts). Bots give up after a few seconds, and making
+ * a card image takes a few, so a card image already in storage is used right away and remade in
+ * the background.
+ */
+@Injectable()
+export class CardsService {
+
+  private pages = new Map<string, Cached>();
+  private images = new Map<string, Cached>();
+  private imagesInProgress = new Map<string, Promise<string>>();
 
   constructor(
     private readonly imgSvc: ImageService,
     private readonly storageSvc: StorageService,
   ) {}
 
-  async onModuleInit() {}
-
   /**
-   * Check if a cached card entry is still valid (not expired)
-   */
-  private isCacheValid(cached: CachedCard): boolean {
-    const now = Date.now();
-    return (now - cached.timestamp) < this.CACHE_TTL_MS;
-  }
-
-  /**
-   * Get cached card URL if valid, otherwise null
-   */
-  private getCachedCard(key: string): string | null {
-    const cached = this.cardCache.get(key);
-    if (cached && this.isCacheValid(cached)) {
-      return cached.url;
-    }
-    // Remove expired entry
-    if (cached) {
-      this.cardCache.delete(key);
-    }
-    return null;
-  }
-
-  /**
-   * Store card URL in cache with current timestamp
-   */
-  private setCachedCard(key: string, url: string): void {
-    this.cardCache.set(key, {
-      url,
-      timestamp: Date.now()
-    });
-  }
-
-  /**
-   * Generate HTML with meta tags for an ethscription
+   * Link preview page for an item page
    * @param hashId The transaction hash ID
-   * @returns HTML string with proper meta tags
+   * @returns HTML with the item's title and card image
    */
   async generateEthscriptionCard(hashId: string): Promise<string> {
-    try {
-      // Fetch ethscription data with collection info
-      const data = await this.storageSvc.getEthscriptionWithCollectionAndAttributes(hashId);
+    const key = `details-${hashId}`;
+    const cached = this.fromCache(this.pages, key);
+    if (cached) return cached;
 
-      if (!data) {
-        return this.generateFallbackHtml('ethscription', { hashId });
-      }
+    try {
+      const data = await this.storageSvc.getEthscriptionWithCollectionAndAttributes(hashId);
+      if (!data) return this.generateFallbackHtml('ethscription', { hashId });
 
       const { ethscription, collection, attributes } = data;
+      const imageUrl = await this.cardImageUrl(`details-${hashId}.png`, () => this.buildEthscriptionCardImage(data));
 
-      const imageUrl = await this.generateEthscriptionCardImageUrlFromData(hashId, data);
-
-      // Extract name from attributes or use token ID
+      // The item's name from its attributes, or the collection's name for one item and its number
       const nameAttr = attributes?.values?.['Name'] || attributes?.values?.['name'];
       const name = nameAttr
         ? (Array.isArray(nameAttr) ? nameAttr[0] : nameAttr)
         : `${collection?.singleName || 'Item'} #${ethscription.tokenId || hashId.slice(0, 8)}`;
 
-      // Extract description from attributes or use default
-      const descAttr = attributes?.values?.['Description'] || attributes?.values?.['description'];
-      const description = 'Mingo Mart 🦩 by NoMoreLabs';
-
-      return this.generateSocialHtml({
-        title: name,
-        description,
+      const html = this.generateSocialHtml({
+        title: String(name),
+        description: 'Mingo Mart 🦩 by NoMoreLabs',
         image: imageUrl,
         url: `/details/${hashId}`,
         siteName: 'Mingo Mart',
-        redirectUrl: `${siteUrl()}/details/${hashId}`
       });
-
+      this.toCache(this.pages, key, html);
+      return html;
     } catch (error) {
       console.error('Error generating ethscription card:', error);
       return this.generateFallbackHtml('ethscription', { hashId });
     }
   }
 
+  /**
+   * Link preview page for a collection page
+   * @param slug The collection slug
+   * @returns HTML with the collection's name and card image
+   */
+  async generateCollectionCard(slug: string): Promise<string> {
+    const key = `collection-${slug}`;
+    const cached = this.fromCache(this.pages, key);
+    if (cached) return cached;
+
+    try {
+      const collection = await this.storageSvc.getCollectionBySlug(slug);
+      if (!collection?.active) return this.generateFallbackHtml('collection', { slug });
+
+      const imageUrl = await this.cardImageUrl(`collection-${slug}.png`, async () => {
+        // The card shows a few of the collection's items
+        const collections = await this.storageSvc.fetchCollectionsWithPreviews();
+        const withPreviews = collections.find((c) => c.ethscription.slug === slug)?.ethscription;
+        if (!withPreviews) throw new Error(`No previews for ${slug}`);
+        return this.imgSvc.generateCollectionSocialImage(withPreviews, withPreviews.previews);
+      });
+
+      const html = this.generateSocialHtml({
+        title: collection.name,
+        description: 'Mingo Mart 🦩 by NoMoreLabs',
+        image: imageUrl,
+        url: `/${slug}`,
+        siteName: 'Mingo Mart',
+      });
+      this.toCache(this.pages, key, html);
+      return html;
+    } catch (error) {
+      console.error('Error generating collection card:', error);
+      return this.generateFallbackHtml('collection', { slug });
+    }
+  }
+
   async generateEthscriptionCardImageUrl(hashId: string): Promise<string> {
     const data = await this.storageSvc.getEthscriptionWithCollectionAndAttributes(hashId);
     if (!data) return `${siteUrl()}/poster.png`;
-
-    return this.generateEthscriptionCardImageUrlFromData(hashId, data);
-  }
-
-  private async generateEthscriptionCardImageUrlFromData(
-    hashId: string,
-    data: Awaited<ReturnType<StorageService['getEthscriptionWithCollectionAndAttributes']>>
-  ): Promise<string> {
-    let imageUrl = `${siteUrl()}/poster.png`;
-    const cacheKey = `details-${hashId}`;
-    const cachedUrl = this.getCachedCard(cacheKey);
-
-    if (cachedUrl) return cachedUrl;
-
-    try {
-      const imageBuffer = await this.buildEthscriptionCardImage(data);
-
-      const socialImageFilename = `details-${hashId}.png`;
-      await this.storageSvc.uploadCardImage(
-        imageBuffer,
-        socialImageFilename,
-        'png'
-      );
-
-      imageUrl = this.getPublicStorageUrl(`static/cards/${socialImageFilename}`);
-      this.setCachedCard(cacheKey, imageUrl);
-    } catch (error) {
-      console.error('Failed to generate social share image:', error);
-    }
-
-    return imageUrl;
+    return this.cardImageUrl(`details-${hashId}.png`, () => this.buildEthscriptionCardImage(data));
   }
 
   /**
@@ -152,9 +134,63 @@ export class CardsService implements OnModuleInit {
     }
   }
 
-  private async buildEthscriptionCardImage(
-    data: Awaited<ReturnType<StorageService['getEthscriptionWithCollectionAndAttributes']>>
-  ): Promise<Buffer> {
+  /**
+   * The public URL of a card image in storage (static/cards/<filename>). Made within the last
+   * hour: used as is. Made before: used right away, and made again in the background. Never made:
+   * made now (the site's poster if that fails).
+   */
+  private async cardImageUrl(filename: string, build: () => Promise<Buffer>): Promise<string> {
+    const cached = this.fromCache(this.images, filename);
+    if (cached) return cached;
+
+    const url = this.getPublicStorageUrl(`static/cards/${filename}`);
+    const making = this.makeCardImage(filename, url, build);
+    if (await this.isStored(url)) return url;
+    return making;
+  }
+
+  /** Makes and uploads a card image, once at a time per file */
+  private makeCardImage(filename: string, url: string, build: () => Promise<Buffer>): Promise<string> {
+    let making = this.imagesInProgress.get(filename);
+    if (making) return making;
+
+    making = (async () => {
+      try {
+        await this.storageSvc.uploadCardImage(await build(), filename, 'png');
+        this.toCache(this.images, filename, url);
+        return url;
+      } catch (error) {
+        console.error(`Failed to make card image ${filename}:`, error);
+        return `${siteUrl()}/poster.png`;
+      } finally {
+        this.imagesInProgress.delete(filename);
+      }
+    })();
+    this.imagesInProgress.set(filename, making);
+    return making;
+  }
+
+  private async isStored(url: string): Promise<boolean> {
+    try {
+      const response = await fetch(url, { method: 'HEAD', signal: AbortSignal.timeout(STORED_CHECK_TIMEOUT_MS) });
+      return response.ok;
+    } catch {
+      return false;
+    }
+  }
+
+  private fromCache(cache: Map<string, Cached>, key: string): string | null {
+    const cached = cache.get(key);
+    if (cached && Date.now() - cached.timestamp < CACHE_TTL_MS) return cached.value;
+    if (cached) cache.delete(key);
+    return null;
+  }
+
+  private toCache(cache: Map<string, Cached>, key: string, value: string) {
+    cache.set(key, { value, timestamp: Date.now() });
+  }
+
+  private async buildEthscriptionCardImage(data: EthscriptionData): Promise<Buffer> {
     const { ethscription, collection, attributes } = data;
 
     const transformedAttributes = Object.keys(attributes.values).map((attrKey: string) => {
@@ -182,105 +218,43 @@ export class CardsService implements OnModuleInit {
     return `${PUBLIC_SUPABASE_URL}/storage/v1/object/public/${path}`;
   }
 
-  /**
-   * Generate HTML with meta tags for a collection
-   * @param slug The collection slug
-   * @returns HTML string with proper meta tags
-   */
-  async generateCollectionCard(slug: string): Promise<string> {
-    try {
-      const collections = await this.storageSvc.fetchCollectionsWithPreviews();
-      const collection = (collections.find((c) => c.ethscription.slug === slug)).ethscription;
-
-      if (!collection) {
-        return this.generateFallbackHtml('collection', { slug });
-      }
-
-      // Generate custom collection social share image
-      let imageUrl = `${siteUrl()}/poster.png`;
-
-      // Check cache first
-      const cacheKey = `collection-${slug}`;
-      const cachedUrl = this.getCachedCard(cacheKey);
-
-      if (cachedUrl) {
-        imageUrl = cachedUrl;
-      } else {
-        try {
-          // Fetch random preview items for the collection
-          const previewItems = collection.previews;
-          const imageBuffer = await this.imgSvc.generateCollectionSocialImage(collection, previewItems);
-
-          // Upload image to storage and get public URL
-          const socialImageFilename = `collection-${slug}.png`;
-          await this.storageSvc.uploadCardImage(
-            imageBuffer,
-            socialImageFilename,
-            'png',
-          );
-
-          // Use public URL instead of data URI for better social media crawler support
-          imageUrl = this.getPublicStorageUrl(`static/cards/${socialImageFilename}`);
-
-          // Cache the URL
-          this.setCachedCard(cacheKey, imageUrl);
-        } catch (error) {
-          console.error('Failed to generate collection social share image:', error);
-          // Fallback to poster image or default
-          imageUrl = `${siteUrl()}/poster.png`;
-        }
-      }
-
-      return this.generateSocialHtml({
-        title: collection.name,
-        description: 'Mingo Mart 🦩 by NoMoreLabs',
-        image: imageUrl,
-        url: `/${slug}`,
-        siteName: 'Mingo Mart',
-        redirectUrl: `${siteUrl()}/${slug}`
-      });
-
-    } catch (error) {
-      console.error('Error generating collection card:', error);
-      return this.generateFallbackHtml('collection', { slug });
-    }
-  }
-
-  /**
-   * Generate the actual HTML with meta tags
-   * Simplified for crawlers - they only need meta tags, not redirect UI
-   */
+  /** The link preview page: just the tags bots read */
   private generateSocialHtml(data: {
     title: string;
     description: string;
     image: string;
     url: string;
     siteName: string;
-    redirectUrl: string;
   }): string {
+    const title = escapeHtml(data.title);
+    const description = escapeHtml(data.description);
+    const siteName = escapeHtml(data.siteName);
+    const url = escapeHtml(`${siteUrl()}${data.url}`);
+    const image = escapeHtml(data.image);
+
     return `<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>${data.title} | ${data.siteName}</title>
+  <title>${title} | ${siteName}</title>
 
   <!-- Open Graph / Facebook -->
   <meta property="og:type" content="website">
-  <meta property="og:url" content="${siteUrl()}${data.url}">
-  <meta property="og:title" content="${data.title}">
-  <meta property="og:description" content="${data.description}">
-  <meta property="og:image" content="${data.image}">
+  <meta property="og:url" content="${url}">
+  <meta property="og:title" content="${title}">
+  <meta property="og:description" content="${description}">
+  <meta property="og:image" content="${image}">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
-  <meta property="og:site_name" content="${data.siteName}">
+  <meta property="og:site_name" content="${siteName}">
 
   <!-- Twitter -->
   <meta property="twitter:card" content="summary_large_image">
-  <meta property="twitter:url" content="${siteUrl()}${data.url}">
-  <meta property="twitter:title" content="${data.title}">
-  <meta property="twitter:description" content="${data.description}">
-  <meta property="twitter:image" content="${data.image}">
+  <meta property="twitter:url" content="${url}">
+  <meta property="twitter:title" content="${title}">
+  <meta property="twitter:description" content="${description}">
+  <meta property="twitter:image" content="${image}">
   <meta property="twitter:site" content="@nomorelabs">
 
   <!-- Discord -->
@@ -293,26 +267,18 @@ export class CardsService implements OnModuleInit {
   /**
    * Generate fallback HTML when data is not available
    */
-  private generateFallbackHtml(type: string, params: any): string {
+  private generateFallbackHtml(type: 'ethscription' | 'collection', params: { hashId?: string; slug?: string }): string {
     let title = 'Mingo Mart';
     let description = 'Discover unique digital collectibles on Mingo Mart.';
-    let redirectUrl = `${siteUrl()}/`;
 
     switch (type) {
       case 'ethscription':
         title = `Digital Collectible | Mingo Mart`;
         description = `Discover this unique digital collectible on Mingo Mart.`;
-        redirectUrl = `${siteUrl()}/details/${params.hashId}`;
         break;
       case 'collection':
         title = `${params.slug} Collection | Mingo Mart`;
         description = `Explore the ${params.slug} collection on Mingo Mart.`;
-        redirectUrl = `${siteUrl()}/${params.slug}`;
-        break;
-      case 'market':
-        title = `${params.slug} ${params.marketType} | Mingo Mart`;
-        description = `Browse ${params.marketType} in the ${params.slug} collection.`;
-        redirectUrl = `${siteUrl()}/${params.slug}/market/${params.marketType}`;
         break;
     }
 
@@ -322,7 +288,15 @@ export class CardsService implements OnModuleInit {
       image: `${siteUrl()}/poster.png`,
       url: '/',
       siteName: 'Mingo Mart',
-      redirectUrl
     });
   }
+}
+
+function escapeHtml(text: string): string {
+  return text
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
 }

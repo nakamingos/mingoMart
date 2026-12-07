@@ -1,0 +1,81 @@
+import { CardsService } from './cards.service';
+
+const hashId = '0x' + 'ab'.repeat(32);
+const imageUrl = `https://oafirqjkcmgmjononxiy.supabase.co/storage/v1/object/public/static/cards/details-${hashId}.png`;
+
+const data = {
+  ethscription: { hashId, slug: 'test', tokenId: 7, sha: 'sha' },
+  collection: { singleName: 'Bird', name: 'Birds' },
+  attributes: { values: { Eyes: 'Red' } },
+};
+
+function setup(stored: boolean) {
+  let finishImage: (buffer: Buffer) => void = () => {};
+  const imgSvc = {
+    generateSocialShareImage: jest.fn(() => new Promise<Buffer>((resolve) => { finishImage = resolve; })),
+  };
+  const storageSvc = {
+    getEthscriptionWithCollectionAndAttributes: jest.fn(async () => data),
+    uploadCardImage: jest.fn(async () => {}),
+  };
+  const fetchMock = jest.fn(async () => ({ ok: stored }));
+  global.fetch = fetchMock as unknown as typeof fetch;
+
+  const cards = new CardsService(imgSvc as any, storageSvc as any);
+  return { cards, imgSvc, storageSvc, fetchMock, finishImage: (buffer: Buffer) => finishImage(buffer) };
+}
+
+const settle = () => new Promise((resolve) => setImmediate(resolve));
+
+describe('CardsService link previews', () => {
+  const realFetch = global.fetch;
+  afterEach(() => { global.fetch = realFetch; });
+
+  it('uses a card image already in storage right away, and remakes it in the background', async () => {
+    const { cards, imgSvc, storageSvc, finishImage } = setup(true);
+
+    const html = await cards.generateEthscriptionCard(hashId);
+    expect(html).toContain(`content="${imageUrl}"`);
+    expect(html).toContain('<title>Bird #7 | Mingo Mart</title>');
+    expect(imgSvc.generateSocialShareImage).toHaveBeenCalledTimes(1);
+    expect(storageSvc.uploadCardImage).not.toHaveBeenCalled();
+
+    finishImage(Buffer.from('png'));
+    await settle();
+    expect(storageSvc.uploadCardImage).toHaveBeenCalledWith(Buffer.from('png'), `details-${hashId}.png`, 'png');
+  });
+
+  it('waits for a card image that was never made', async () => {
+    const { cards, storageSvc, finishImage } = setup(false);
+
+    let done = false;
+    const pending = cards.generateEthscriptionCard(hashId).then((html) => { done = true; return html; });
+    await settle();
+    expect(done).toBe(false);
+
+    finishImage(Buffer.from('png'));
+    expect(await pending).toContain(`content="${imageUrl}"`);
+    expect(storageSvc.uploadCardImage).toHaveBeenCalledTimes(1);
+  });
+
+  it('reuses the page for an hour', async () => {
+    const { cards, storageSvc, fetchMock, finishImage } = setup(true);
+
+    await cards.generateEthscriptionCard(hashId);
+    finishImage(Buffer.from('png'));
+    await settle();
+    await cards.generateEthscriptionCard(hashId);
+
+    expect(storageSvc.getEthscriptionWithCollectionAndAttributes).toHaveBeenCalledTimes(1);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('escapes names', async () => {
+    const { cards, storageSvc } = setup(true);
+    storageSvc.getEthscriptionWithCollectionAndAttributes.mockResolvedValueOnce({
+      ...data, attributes: { values: { Name: 'Say "hi" <b>' } },
+    } as any);
+
+    expect(await cards.generateEthscriptionCard(hashId)).toContain('content="Say &quot;hi&quot; &lt;b&gt;"');
+  });
+});
