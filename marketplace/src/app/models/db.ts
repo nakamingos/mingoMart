@@ -91,6 +91,11 @@ export interface Event {
   wrapTokens?: string[]
   /** On an item page: a sale of the bundle (several items in one Emblem vault) this item was in */
   bundle?: boolean
+  /**
+   * On a bundle sale in Recent Activity's Sold feed: the bundle's other items, which moved in the
+   * same transaction (the sale is recorded on one item only)
+   */
+  bundleItems?: { hashId: string; tokenId?: number | null; sha: string }[]
 }
 export interface ExternalListing {
   venue: EventVenue

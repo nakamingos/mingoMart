@@ -40,6 +40,14 @@ export function groupActivity(events: Event[]): ActivityGroup[] {
     groups.push(...groupTransaction(events, start, end));
     start = end;
   }
+
+  // A bundle sale's other items, when their transfers aren't in the feed (the Sold filter)
+  for (const group of groups) {
+    for (const extra of group.event.bundleItems ?? []) {
+      if (!group.items.some((existing) => existing.hashId === extra.hashId)) group.items.push(extra);
+    }
+    group.items.sort((a, b) => (a.tokenId ?? Infinity) - (b.tokenId ?? Infinity));
+  }
   return groups;
 }
 

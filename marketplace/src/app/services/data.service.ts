@@ -370,6 +370,7 @@ export class DataService {
         return result;
       }),
       switchMap((events: Event[]) => from(this.addWrapTokens(events))),
+      switchMap((events: Event[]) => type === 'HashBought' ? from(this.addBundleItems(events)) : of(events)),
       retry({
         count: 2,
         delay: (_err, retryCount) => timer(retryCount * 500),
@@ -393,36 +394,150 @@ export class DataService {
     );
   }
 
+  /** Columns for telling which items were in a vault together at a given block */
+  private static readonly WRAP_STAY_COLUMNS = 'hashId, wrapperContract, wrapperTokenId, wrappedAtBlock, unwrappedAtBlock';
+
+  /** A wrap row's vault ("contract:tokenId") */
+  private static wrapToken(row: any): string {
+    return `${row.wrapperContract}:${row.wrapperTokenId}`;
+  }
+
   /**
-   * Notes which wrapper tokens have held each item, on events that share their transaction (or
+   * Whether a wrap row's item was in its vault at `block`. Items share a vault over time (a vault
+   * can be emptied and reused, or an item rewrapped), so only a stay covering the event counts.
+   * An unknown block or date counts as covering it.
+   */
+  private static inVaultAt(row: any, block: number | string | null | undefined): boolean {
+    if (block === null || block === undefined) return true;
+    const at = Number(block);
+    const from = row.wrappedAtBlock === null || row.wrappedAtBlock === undefined ? null : Number(row.wrappedAtBlock);
+    const to = row.unwrappedAtBlock === null || row.unwrappedAtBlock === undefined ? null : Number(row.unwrappedAtBlock);
+    return (from === null || from <= at) && (to === null || at <= to);
+  }
+
+  /** Block numbers of Recent Activity events (which don't carry them), by txId */
+  private async eventBlocks(txIds: string[]): Promise<Map<string, number | null>> {
+    const blocks = new Map<string, number | null>();
+    if (!txIds.length) return blocks;
+    const { data, error } = await supabase
+      .from('events' + this.suffix)
+      .select('txId, blockNumber')
+      .in('txId', txIds);
+    if (error) throw error;
+    for (const row of data ?? []) blocks.set(row.txId, row.blockNumber ?? null);
+    return blocks;
+  }
+
+  /**
+   * Notes which vaults each item was in at the time, on events that share their transaction (or
    * OpenSea listing) with others, so Recent Activity can show a bundle's events together. If the
    * lookup fails, the events show one by one.
    */
   private async addWrapTokens(events: Event[]): Promise<Event[]> {
     const perTx = new Map<string, number>();
     for (const event of events) if (event.txHash) perTx.set(event.txHash, (perTx.get(event.txHash) ?? 0) + 1);
-    const hashIds = [...new Set(events.filter((event) => (perTx.get(event.txHash) ?? 0) > 1).map((event) => event.hashId))];
+    const shared = events.filter((event) => (perTx.get(event.txHash) ?? 0) > 1);
+    const hashIds = [...new Set(shared.map((event) => event.hashId))];
     if (!hashIds.length) return events;
 
-    const { data, error } = await supabase
-      .from('wrapped_ethscriptions' + this.suffix)
-      .select('hashId, wrapperContract, wrapperTokenId')
-      .in('hashId', hashIds);
-    if (error) {
+    try {
+      const { data, error } = await supabase
+        .from('wrapped_ethscriptions' + this.suffix)
+        .select(DataService.WRAP_STAY_COLUMNS)
+        .in('hashId', hashIds);
+      if (error) throw error;
+      if (!data?.length) return events;
+      const blocks = await this.eventBlocks([...new Set(shared.map((event) => event.txId))]);
+
+      return events.map((event) => {
+        if ((perTx.get(event.txHash) ?? 0) < 2) return event;
+        const block = blocks.get(event.txId);
+        const wrapTokens = data
+          .filter((row: any) => row.hashId === event.hashId && DataService.inVaultAt(row, block))
+          .map((row: any) => DataService.wrapToken(row));
+        return wrapTokens.length ? { ...event, wrapTokens } : event;
+      });
+    } catch (error) {
       console.warn('Failed to look up bundles in recent activity', error);
       return events;
     }
-
-    const tokensByItem = new Map<string, string[]>();
-    for (const row of data ?? []) {
-      const token = `${row.wrapperContract}:${row.wrapperTokenId}`;
-      tokensByItem.set(row.hashId, [...(tokensByItem.get(row.hashId) ?? []), token]);
-    }
-    return events.map((event) => {
-      const wrapTokens = (perTx.get(event.txHash) ?? 0) > 1 ? tokensByItem.get(event.hashId) : undefined;
-      return wrapTokens ? { ...event, wrapTokens } : event;
-    });
   }
+
+
+  /**
+   * For the Sold feed: adds each bundle sale's other items. A bundle (several items in one Emblem
+   * vault) is sold as one, and the sale is recorded on one of its items; the others only have the
+   * vault transfer in the same transaction, which this feed doesn't load. If the lookup fails, the
+   * sales show their recorded item only.
+   */
+  private async addBundleItems(events: Event[]): Promise<Event[]> {
+    const sales = events.filter((event) => event.type === 'HashBought' && event.txHash);
+    if (!sales.length) return events;
+    try {
+      const { data: saleWraps, error: wrapsError } = await supabase
+        .from('wrapped_ethscriptions' + this.suffix)
+        .select(DataService.WRAP_STAY_COLUMNS)
+        .in('hashId', [...new Set(sales.map((sale) => sale.hashId))]);
+      if (wrapsError) throw wrapsError;
+      if (!saleWraps?.length) return events;
+
+      const blocks = await this.eventBlocks(sales.map((sale) => sale.txId));
+      // The vaults each sold item was in at its sale
+      const saleTokens = new Map<string, Set<string>>();
+      for (const sale of sales) {
+        const tokens = saleWraps
+          .filter((row: any) => row.hashId === sale.hashId && DataService.inVaultAt(row, blocks.get(sale.txId)))
+          .map((row: any) => DataService.wrapToken(row));
+        if (tokens.length) saleTokens.set(sale.txId, new Set(tokens));
+      }
+      if (!saleTokens.size) return events;
+
+      const tokenIds = [...new Set(saleWraps.map((row: any) => row.wrapperTokenId))];
+      const { data: vaultRows, error: matesError } = await supabase
+        .from('wrapped_ethscriptions' + this.suffix)
+        .select(DataService.WRAP_STAY_COLUMNS)
+        .in('wrapperTokenId', tokenIds);
+      if (matesError) throw matesError;
+
+      // Each sale's vault-mates at the time of the sale
+      const matesBySale = new Map<string, Set<string>>();
+      for (const sale of sales) {
+        const tokens = saleTokens.get(sale.txId);
+        if (!tokens) continue;
+        const mates = new Set<string>((vaultRows ?? [])
+          .filter((row: any) => row.hashId !== sale.hashId && tokens.has(DataService.wrapToken(row)) && DataService.inVaultAt(row, blocks.get(sale.txId)))
+          .map((row: any) => row.hashId));
+        if (mates.size) matesBySale.set(sale.txId, mates);
+      }
+      if (!matesBySale.size) return events;
+
+      const { data: moved, error: movedError } = await supabase
+        .from('events' + this.suffix)
+        .select(`hashId, txHash, ethscriptions${this.suffix}(tokenId, sha)`)
+        .in('txHash', [...new Set(sales.filter((sale) => matesBySale.has(sale.txId)).map((sale) => sale.txHash))])
+        .in('hashId', [...new Set([...matesBySale.values()].flatMap((mates) => [...mates]))])
+        .eq('type', 'transfer');
+      if (movedError) throw movedError;
+
+      return events.map((event) => {
+        const mates = matesBySale.get(event.txId);
+        if (event.type !== 'HashBought' || !mates) return event;
+        const bundleItems = (moved ?? [])
+          .filter((row: any) => row.txHash === event.txHash && mates.has(row.hashId))
+          .filter((row: any, i: number, all: any[]) => all.findIndex((other) => other.hashId === row.hashId) === i)
+          .map((row: any) => {
+            const item = row[`ethscriptions${this.suffix}`] ?? {};
+            return { hashId: row.hashId, tokenId: item.tokenId ?? null, sha: item.sha };
+          })
+          .filter((item: { sha?: string }) => !!item.sha);
+        return bundleItems.length ? { ...event, bundleItems } : event;
+      });
+    } catch (error) {
+      console.warn('Failed to look up bundle sales in recent activity', error);
+      return events;
+    }
+  }
+
 
   /**
    * Fires (at most every 3 seconds) when an auction bid is recorded or a listing changes. Neither
@@ -503,44 +618,51 @@ export class DataService {
   /**
    * Marks sales of a bundle (several items in one Emblem vault) this item was in. A bundle sale is
    * recorded once, on one of its items, so the others get a copy of it here, beside their vault
-   * transfer. If the lookup fails, the history shows as recorded.
+   * transfer. Only items in the same vault at the time of the sale count. If the lookup fails, the
+   * history shows as recorded.
    */
   private async addBundleSales(hashId: string, events: any[]): Promise<any[]> {
     try {
-      const { data: wraps, error: wrapsError } = await supabase
+      const { data: ownWraps, error: wrapsError } = await supabase
         .from('wrapped_ethscriptions' + this.suffix)
-        .select('wrapperContract, wrapperTokenId')
+        .select(DataService.WRAP_STAY_COLUMNS)
         .eq('hashId', hashId);
       if (wrapsError) throw wrapsError;
-      if (!wraps?.length) return events;
+      if (!ownWraps?.length) return events;
 
-      const mates = new Set<string>();
-      for (const wrap of wraps) {
-        const { data, error } = await supabase
-          .from('wrapped_ethscriptions' + this.suffix)
-          .select('hashId')
-          .eq('wrapperContract', wrap.wrapperContract)
-          .eq('wrapperTokenId', wrap.wrapperTokenId)
-          .neq('hashId', hashId);
-        if (error) throw error;
-        for (const row of data ?? []) mates.add(row.hashId);
+      const { data: vaultRows, error: matesError } = await supabase
+        .from('wrapped_ethscriptions' + this.suffix)
+        .select(DataService.WRAP_STAY_COLUMNS)
+        .in('wrapperTokenId', [...new Set(ownWraps.map((row: any) => row.wrapperTokenId))])
+        .neq('hashId', hashId);
+      if (matesError) throw matesError;
+
+      // This item's vault-mates at each of its transactions
+      const onChain = events.filter((tx) => tx.blockNumber != null);
+      const matesByTx = new Map<string, Set<string>>();
+      for (const tx of onChain) {
+        const tokens = new Set(ownWraps.filter((row: any) => DataService.inVaultAt(row, tx.blockNumber)).map((row: any) => DataService.wrapToken(row)));
+        if (!tokens.size) continue;
+        const mates = new Set<string>((vaultRows ?? [])
+          .filter((row: any) => tokens.has(DataService.wrapToken(row)) && DataService.inVaultAt(row, tx.blockNumber))
+          .map((row: any) => row.hashId));
+        if (mates.size) matesByTx.set(tx.txHash, new Set([...(matesByTx.get(tx.txHash) ?? []), ...mates]));
       }
-      if (!mates.size) return events;
+      if (!matesByTx.size) return events;
 
-      const txHashes = [...new Set(events.filter((tx) => tx.blockNumber != null).map((tx) => tx.txHash))];
-      if (!txHashes.length) return events;
       const { data: mateEvents, error } = await supabase
         .from('events' + this.suffix)
         .select('*')
-        .in('txHash', txHashes)
-        .in('hashId', [...mates]);
+        .in('txHash', [...matesByTx.keys()])
+        .in('hashId', [...new Set([...matesByTx.values()].flatMap((mates) => [...mates]))]);
       if (error) throw error;
-      if (!mateEvents?.length) return events;
+      const together = (mateEvents ?? []).filter((tx: any) => matesByTx.get(tx.txHash)?.has(tx.hashId));
+      if (!together.length) return events;
 
-      const bundleTxs = new Set(mateEvents.map((tx: any) => tx.txHash));
+      const bundleTxs = new Set(together.map((tx: any) => tx.txHash));
       const ownSales = new Set(events.filter((tx) => tx.type === 'HashBought').map((tx) => tx.txHash));
       const details = events[0][`ethscriptions${this.suffix}`];
-      const copies = mateEvents
+      const copies = together
         .filter((tx: any) => tx.type === 'HashBought' && !ownSales.has(tx.txHash))
         .filter((tx: any, i: number, all: any[]) => all.findIndex((other) => other.txHash === tx.txHash) === i)
         .map((tx: any) => ({ ...tx, hashId, txId: `${tx.txId}-bundle`, bundle: true, [`ethscriptions${this.suffix}`]: details }));
@@ -554,6 +676,7 @@ export class DataService {
       return events;
     }
   }
+
 
   /**
    * Fetches events for an unsupported token from Ethscriptions API
