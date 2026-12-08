@@ -49,6 +49,7 @@
       [class.selected]="selected[marketItem.hashId]"
       [attr.data-index]="i"
       [class.owned]="marketType === 'owned' && viewType === 'market'"
+      [class.mixed-grid]="marketType === 'owned' || marketType === 'all'"
       [class.bridged]="
         (marketType === 'owned' && viewType === 'market') &&
         marketItem.isBridged
