@@ -2,11 +2,19 @@ import { parseAbi } from 'viem';
 
 // Kept free of app imports so scripts can use the exact ABIs the frontend sends.
 
-/** Deployed EtherPhunksMarketV2_1 (behind a proxy). Not the ...V2 functions in V2_2.sol, which were never deployed. */
+/**
+ * EtherPhunks' market (behind a proxy). Since Dec 2026 it runs EtherPhunksMarketV2_2 (0xd627…3f19,
+ * verified on Sourcify; not this repo's V2_2.sol): listings are kept per seller, Floored-style. The
+ * older withdraw and delist functions still work (they run the per-seller versions); the old
+ * batchBuyPhunk reverts with LegacyPurchasesDisabled, so purchases name the seller.
+ */
 export const etherPhunksMarketAbi = parseAbi([
   'function withdrawPhunk(bytes32 phunkId)',
   'function withdrawBatchPhunks(bytes32[] phunkIds)',
   'function phunkNoLongerForSale(bytes32 phunkId)',
+  // Buying: the price must equal the seller's listing, paid exactly; the item goes to the buyer
+  'function buyPhunkFromOwner(address seller, bytes32 phunkId, uint256 minSalePriceInWei) payable',
+  'function phunksOfferedForSaleByOwner(address owner_, bytes32 id_) view returns (bool isForSale, bytes32 phunkId, address seller, uint256 minValue, address onlySellTo)',
 ]);
 
 /** Floored's market (implementation unverified). It has the same functions as Mingo Mart's market. */

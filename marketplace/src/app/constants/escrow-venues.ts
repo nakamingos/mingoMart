@@ -35,6 +35,8 @@ export interface ExternalEscrow {
   canDelist: boolean;
   /** The venue holds sale proceeds that sellers claim themselves. */
   canClaimProceeds: boolean;
+  /** Its listings can be bought from Mingo Mart (anyone's wallet calls the venue's contract). */
+  canBuy?: boolean;
   /** Shown when nothing can be done from here. */
   note?: string;
 }
@@ -47,6 +49,7 @@ const MAINNET_ESCROWS: ExternalEscrow[] = [
     canBatchWithdraw: true,
     canDelist: true,
     canClaimProceeds: true,
+    canBuy: true,
   },
   {
     venue: 'floored-market',

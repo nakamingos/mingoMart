@@ -741,10 +741,27 @@ export class ItemActionsComponent {
     await this.sendVenueTransaction('delistOnVenue', item, () => this.web3Svc.delistOnVenue(venue, item.hashId));
   }
 
+  /**
+   * Buys the item's listing on another market (EtherPhunks) from the connected wallet. That
+   * market's contract doesn't check the item is still deposited for the seller, so ownership is
+   * confirmed first (consensus), and the listing is re-read before paying.
+   */
+  async buyOnVenue(): Promise<void> {
+    const item = this.item();
+    const venue = item.escrowVenue as ExternalEscrowVenue;
+    const listing = item.externalListing;
+    await this.sendVenueTransaction('buyOnVenue', item, async () => {
+      if (!listing || listing.venue !== venue || !item.prevOwner) throw new Error('This listing has ended');
+      await this.checkConsenus(item);
+      return this.web3Svc.buyOnVenue(venue, item.hashId, item.prevOwner, listing.minValue);
+    }, listing ? Number(this.web3Svc.weiToEth(listing.minValue)) : null);
+  }
+
   private async sendVenueTransaction(
-    fn: 'withdrawFromVenue' | 'delistOnVenue',
+    fn: 'withdrawFromVenue' | 'delistOnVenue' | 'buyOnVenue',
     item: MarketItem,
     send: () => Promise<string | undefined>,
+    value: number | null = null,
   ): Promise<void> {
     const hashId = item.hashId;
     let notification: Notification = {
@@ -756,6 +773,7 @@ export class ItemActionsComponent {
       hashId,
       tokenId: item.tokenId,
       venue: item.escrowVenue,
+      value,
     };
 
     try {

@@ -566,6 +566,41 @@ export class Web3Service {
     }
   }
 
+  /**
+   * Buys another market's listing (EtherPhunks) from the connected wallet; the item goes straight
+   * to the buyer. EtherPhunks' contract doesn't check that the item is still deposited for its
+   * seller, so callers confirm that first (consensus on owner and previous owner). This re-reads
+   * the listing so the buyer pays what the page showed, to the seller it showed.
+   */
+  async buyOnVenue(venue: ExternalEscrowVenue, hashId: string, seller: string, price: string): Promise<string | undefined> {
+    const escrow = this.requireEscrow(venue, 'canBuy');
+    const id = hashId as `0x${string}`;
+    const buyer = getAccount(this.config).address?.toLowerCase();
+    if (!buyer) throw new Error('Connect a wallet');
+
+    switch (venue) {
+      case 'etherphunks-market': {
+        const [isForSale, , listedBy, minValue, onlySellTo] = await readContract(this.l1Client, {
+          address: escrow.address,
+          abi: etherPhunksMarketAbi,
+          functionName: 'phunksOfferedForSaleByOwner',
+          args: [seller as `0x${string}`, id],
+        });
+        if (!isForSale) throw new Error('This listing has ended');
+        if (listedBy.toLowerCase() !== seller.toLowerCase() || minValue !== BigInt(price)) {
+          throw new Error('This listing has changed. Reload the page.');
+        }
+        if (listedBy.toLowerCase() === buyer) throw new Error("This is your own listing");
+        if (onlySellTo !== zeroAddress && onlySellTo.toLowerCase() !== buyer) {
+          throw new Error('This listing is reserved for someone else');
+        }
+        return this.writeVenueContract(escrow, etherPhunksMarketAbi, 'buyPhunkFromOwner', [listedBy, id, minValue], minValue);
+      }
+      default:
+        throw new Error(`Buying on ${venue} is not supported`);
+    }
+  }
+
   /** Cancels the connected wallet's listing at another market, leaving the item in its escrow. */
   async delistOnVenue(venue: ExternalEscrowVenue, hashId: string): Promise<string | undefined> {
     const escrow = this.requireEscrow(venue, 'canDelist');
@@ -615,6 +650,7 @@ export class Web3Service {
     abi: readonly unknown[],
     functionName: string,
     args: unknown[],
+    value?: bigint,
   ): Promise<string | undefined> {
     await this.switchNetwork();
 
@@ -629,6 +665,7 @@ export class Web3Service {
       functionName,
       args,
       account: walletClient?.account?.address as `0x${string}`,
+      ...(value !== undefined ? { value } : {}),
     };
 
     const { request } = await publicClient.simulateContract(tx);

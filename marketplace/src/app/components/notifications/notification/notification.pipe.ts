@@ -51,6 +51,7 @@ export class NotificationPipe implements PipeTransform {
       settleAuction: 'Settle Auction',
       withdrawFromVenue: 'Withdraw %singleName% from %venue%',
       delistOnVenue: 'Delist %singleName% on %venue%',
+      buyOnVenue: 'Buy %singleName% on %venue%',
       claimVenueProceeds: 'Claim %venue% sale proceeds',
       clearStaleDeposit: 'Clear an earlier deposit of %singleName% that didn\'t go through',
       batch: {
@@ -108,6 +109,7 @@ export class NotificationPipe implements PipeTransform {
       settleAuction: 'auction',
       withdrawFromVenue: 'escrow',
       delistOnVenue: 'sale',
+      buyOnVenue: 'sale',
       claimVenueProceeds: 'escrow',
       clearStaleDeposit: 'escrow',
     },

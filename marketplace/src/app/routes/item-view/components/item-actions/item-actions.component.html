@@ -81,6 +81,19 @@
         </button>
       }
 
+      <!-- Another market's listing that can be bought from here (anyone but the seller) -->
+      @if (
+        item.escrowVenue &&
+        item.externalListing?.venue === item.escrowVenue &&
+        venueEscrow(item.escrowVenue)?.canBuy &&
+        (item.prevOwner | lowercase) !== (address | lowercase)
+      ) {
+        <button class="buy" (click)="buyOnVenue()">
+          <span>Buy on {{ venueLabel(item.escrowVenue) }}</span>
+          <ng-container *ngTemplateOutlet="pending; context:{ $implicit: 'buyOnVenue' }" />
+        </button>
+      }
+
       <!-- Other markets' escrow: only the depositor can act, from their own wallet -->
       @if (item.escrowVenue && (item.prevOwner | lowercase) === (address | lowercase)) {
         @if (venueEscrow(item.escrowVenue); as escrow) {

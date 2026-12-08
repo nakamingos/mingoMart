@@ -50,7 +50,8 @@
   @if (openSeaUrl) {
     <p i18n>This {{ item().collection?.singleName }} is listed on <a [href]="openSeaUrl" target="_blank" rel="noopener">{{ venueLabel(listing.venue) }}</a> for <span class="highlight">{{ listing.minValue | weiToEth }} ETH</span>{{ (listing.bundleSize ?? 1) > 1 ? ' as a bundle of ' + listing.bundleSize + ' items' : '' }}, not on Mingo Mart.</p>
   } @else {
-    <p i18n>This {{ item().collection?.singleName }} is listed on {{ venueLabel(listing.venue) }} for <span class="highlight">{{ listing.minValue | weiToEth }} ETH</span>{{ (listing.bundleSize ?? 1) > 1 ? ' as a bundle of ' + listing.bundleSize + ' items' : '' }}, not on Mingo Mart.</p>
+    <!-- Listings Mingo Mart can buy (EtherPhunks) leave out "not on Mingo Mart" -->
+    <p i18n>This {{ item().collection?.singleName }} is listed on {{ venueLabel(listing.venue) }} for <span class="highlight">{{ listing.minValue | weiToEth }} ETH</span>{{ (listing.bundleSize ?? 1) > 1 ? ' as a bundle of ' + listing.bundleSize + ' items' : '' }}{{ venueEscrow(listing.venue)?.canBuy ? '' : ', not on Mingo Mart' }}.</p>
   }
 } @else if (!item().isSupported) {
   <p i18n>This {{ item().collection?.singleName }} is not supported by the marketplace.</p>

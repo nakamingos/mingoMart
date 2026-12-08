@@ -39,7 +39,8 @@ const ESIP2_TOPIC = keccak256(toBytes('ethscriptions_protocol_TransferEthscripti
 
 /** Read-only helpers for checking state; not used by the frontend. */
 const etherPhunksReadAbi = parseAbi([
-  'function phunksOfferedForSale(bytes32) view returns (bool isForSale, bytes32 phunkId, address seller, uint256 minValue, address onlySellTo)',
+  // Since V2_2, listings are per seller (an older listing still counts for its seller)
+  'function phunksOfferedForSaleByOwner(address, bytes32) view returns (bool isForSale, bytes32 phunkId, address seller, uint256 minValue, address onlySellTo)',
 ]);
 
 const flooredTestAbi = parseAbi([
@@ -120,10 +121,10 @@ async function main() {
       'someone else cannot withdraw the item (reverts)');
 
     if (listed) {
-      const before = await publicClient.readContract({ address: ETHERPHUNKS, abi: etherPhunksReadAbi, functionName: 'phunksOfferedForSale', args: [listed] });
+      const before = await publicClient.readContract({ address: ETHERPHUNKS, abi: etherPhunksReadAbi, functionName: 'phunksOfferedForSaleByOwner', args: [depositor as Hex, listed] });
       check(before[0] === true, 'the listed item is for sale before delisting', before);
       await send(depositor, ETHERPHUNKS, etherPhunksMarketAbi, 'phunkNoLongerForSale', [listed]);
-      const after = await publicClient.readContract({ address: ETHERPHUNKS, abi: etherPhunksReadAbi, functionName: 'phunksOfferedForSale', args: [listed] });
+      const after = await publicClient.readContract({ address: ETHERPHUNKS, abi: etherPhunksReadAbi, functionName: 'phunksOfferedForSaleByOwner', args: [depositor as Hex, listed] });
       check(after[0] === false, 'phunkNoLongerForSale delists it (item stays in escrow)', after);
     }
 
