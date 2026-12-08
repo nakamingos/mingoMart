@@ -18,11 +18,21 @@ export const etherPhunksMarketAbi = parseAbi([
   'function phunksOfferedForSaleByOwner(address owner_, bytes32 id_) view returns (bool isForSale, bytes32 phunkId, address seller, uint256 minValue, address onlySellTo)',
 ]);
 
-/** Floored's market (implementation unverified). It has the same functions as Mingo Mart's market. */
+/**
+ * Floored's market (implementation unverified). Its bytecode has every function of Mingo Mart's
+ * market and no others (checked 2026-12-08), and floored.app buys with batchBuyHash.
+ */
 export const flooredMarketAbi = parseAbi([
   'function withdrawHash(bytes32 hashId)',
   'function withdrawBatchHashes(bytes32[] hashIds)',
   'function hashNoLongerForSale(bytes32 hashId)',
+  // Buying: listings are kept per seller; each price must equal the listing's, and the ETH sent
+  // the total. One bad listing fails the whole batch.
+  'function batchBuyHash(address[] previousOwners, bytes32[] hashIds, uint256[] minSalePricesInWei) payable',
+  'function hashesOfferedForSale(address previousOwner, bytes32 hashId) view returns (bool isForSale, bytes32 hashId, address seller, uint256 minValue, address onlySellTo)',
+  'function userEthscriptionPossiblyStored(address owner, bytes32 ethscriptionId) view returns (bool)',
+  // A deposit can't leave the market (sale or withdrawal) for a few blocks
+  'function blocksRemainingUntilValidTransfer(address previousOwner, bytes32 ethscriptionId) view returns (uint256)',
 ]);
 
 /** For markets that hold sale proceeds until the seller claims them. */

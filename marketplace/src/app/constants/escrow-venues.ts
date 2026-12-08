@@ -58,6 +58,7 @@ const MAINNET_ESCROWS: ExternalEscrow[] = [
     canBatchWithdraw: true,
     canDelist: true,
     canClaimProceeds: true,
+    canBuy: true,
   },
   {
     venue: 'etch-market',

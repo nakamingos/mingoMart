@@ -567,9 +567,9 @@ export class Web3Service {
   }
 
   /**
-   * Buys another market's listing (EtherPhunks) from the connected wallet; the item goes straight
-   * to the buyer. EtherPhunks' contract doesn't check that the item is still deposited for its
-   * seller, so callers confirm that first (consensus on owner and previous owner). This re-reads
+   * Buys another market's listing (EtherPhunks, Floored) from the connected wallet; the item goes
+   * straight to the buyer. EtherPhunks' contract doesn't check that the item is still deposited for
+   * its seller, so callers confirm that first (consensus on owner and previous owner). This re-reads
    * the listing so the buyer pays what the page showed, to the seller it showed.
    */
   async buyOnVenue(venue: ExternalEscrowVenue, hashId: string, seller: string, price: string): Promise<string | undefined> {
@@ -627,12 +627,43 @@ export class Web3Service {
           return { hashId: hashId as `0x${string}`, seller: listedBy, price: minValue, problem };
         });
       }
+      case 'floored-market': {
+        // Floored's contract does check deposits, but a batch fails whole on one bad item, so the
+        // deposit and the post-deposit wait are checked here too.
+        const reads = await multicall(this.l1Client, {
+          contracts: items.flatMap(({ hashId, seller }) => {
+            const args = [seller as `0x${string}`, hashId as `0x${string}`] as const;
+            return [
+              { address: escrow.address, abi: flooredMarketAbi, functionName: 'hashesOfferedForSale', args },
+              { address: escrow.address, abi: flooredMarketAbi, functionName: 'userEthscriptionPossiblyStored', args },
+              { address: escrow.address, abi: flooredMarketAbi, functionName: 'blocksRemainingUntilValidTransfer', args },
+            ] as const;
+          }),
+          allowFailure: false,
+        });
+        return items.map(({ hashId, seller, price }, i) => {
+          const [isForSale, , listedBy, minValue, onlySellTo] = reads[i * 3] as readonly [boolean, `0x${string}`, `0x${string}`, bigint, `0x${string}`];
+          const stored = reads[i * 3 + 1] as boolean;
+          const blocksToWait = reads[i * 3 + 2] as bigint;
+          let problem: string | null = null;
+          if (!isForSale || !stored) problem = 'This listing has ended';
+          else if (listedBy.toLowerCase() !== seller.toLowerCase() || minValue !== BigInt(price)) {
+            problem = 'This listing has changed. Reload the page.';
+          } else if (listedBy.toLowerCase() === buyer) problem = 'This is your own listing';
+          else if (onlySellTo !== zeroAddress && onlySellTo.toLowerCase() !== buyer) {
+            problem = 'This listing is reserved for someone else';
+          } else if (blocksToWait > BigInt(0)) {
+            problem = 'This item was just deposited. Try again in a minute.';
+          }
+          return { hashId: hashId as `0x${string}`, seller: seller.toLowerCase() as `0x${string}`, price: minValue, problem };
+        });
+      }
       default:
         throw new Error(`Buying on ${venue} is not supported`);
     }
   }
 
-  /** Sends the market's buy for checked listings: its single buy for one, its batch buy for more */
+  /** Sends the market's buy for checked listings (EtherPhunks: its single buy for one, its batch buy for more) */
   private async writeVenueBuy(
     venue: ExternalEscrowVenue,
     listings: { hashId: `0x${string}`; seller: `0x${string}`; price: bigint }[],
@@ -646,6 +677,14 @@ export class Web3Service {
         }
         const total = listings.reduce((sum, { price }) => sum + price, BigInt(0));
         return this.writeVenueContract(escrow, etherPhunksMarketAbi, 'batchBuyPhunksFromOwners', [
+          listings.map(({ seller }) => seller),
+          listings.map(({ hashId }) => hashId),
+          listings.map(({ price }) => price),
+        ], total);
+      }
+      case 'floored-market': {
+        const total = listings.reduce((sum, { price }) => sum + price, BigInt(0));
+        return this.writeVenueContract(escrow, flooredMarketAbi, 'batchBuyHash', [
           listings.map(({ seller }) => seller),
           listings.map(({ hashId }) => hashId),
           listings.map(({ price }) => price),

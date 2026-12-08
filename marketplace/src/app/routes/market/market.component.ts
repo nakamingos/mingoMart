@@ -567,8 +567,8 @@ export class MarketComponent {
 
   /**
    * Buys the selected items: Mingo Mart's listings in one transaction, then each other market's
-   * (EtherPhunks) in one transaction of its own. Each gets its own notification; the second
-   * wallet prompt comes as soon as the first transaction is sent.
+   * (EtherPhunks, Floored) in one transaction of its own. Each gets its own notification; the next
+   * wallet prompt comes as soon as the previous transaction is sent.
    */
   async submitBatchBuy(): Promise<void> {
     if (!this.bulkActionsForm.value.buyItems) return;
