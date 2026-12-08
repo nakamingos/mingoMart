@@ -14,6 +14,7 @@ export const etherPhunksMarketAbi = parseAbi([
   'function phunkNoLongerForSale(bytes32 phunkId)',
   // Buying: the price must equal the seller's listing, paid exactly; the item goes to the buyer
   'function buyPhunkFromOwner(address seller, bytes32 phunkId, uint256 minSalePriceInWei) payable',
+  'function batchBuyPhunksFromOwners(address[] sellers, bytes32[] phunkIds, uint256[] minSalePricesInWei) payable',
   'function phunksOfferedForSaleByOwner(address owner_, bytes32 id_) view returns (bool isForSale, bytes32 phunkId, address seller, uint256 minValue, address onlySellTo)',
 ]);
 

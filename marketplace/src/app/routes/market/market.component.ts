@@ -28,6 +28,7 @@ import { WeiToEthPipe } from '@/pipes/wei-to-eth.pipe';
 import { CalcPipe } from '@/pipes/calculate.pipe';
 import { FormatCashPipe } from '@/pipes/format-cash.pipe';
 import { AddressPipe } from '@/pipes/address.pipe';
+import { VenueLogoComponent } from '@/components/venue-logo/venue-logo.component';
 
 import * as appStateSelectors from '@/state/app/app-state.selectors';
 import * as appStateActions from '@/state/app/app-state.actions';
@@ -61,6 +62,7 @@ const defaultActionState = {
     SlideoutComponent,
     MarketSortsComponent,
     CommentsComponent,
+    VenueLogoComponent,
 
     WeiToEthPipe,
     CalcPipe,
@@ -193,15 +195,17 @@ export class MarketComponent {
     this.isBuyingBulk = true;
     this.store.dispatch(appStateActions.setSlideoutActive({ slideoutActive: true }));
 
-    const { inEscrow, notInEscrow, invalid } = await this.checkSelected(true);
-    this.deselected = [ ...notInEscrow, ...invalid ];
+    const { inEscrow, notInEscrow, invalid, inVenueEscrow } = await this.checkSelected(true);
+    const venueBuyable = await this.filterVenueBuyable(inVenueEscrow);
+    this.deselected = [ ...notInEscrow, ...invalid.filter((item) => !venueBuyable.includes(item)) ];
 
-    const formArray = this.fb.array(inEscrow.map((item: MarketItem) => this.fb.group({
+    const formArray = this.fb.array([...inEscrow, ...venueBuyable].map((item: MarketItem) => this.fb.group({
       tokenId: [item.tokenId],
       hashId: [item.hashId],
       sha: [item.sha],
+      venue: [item.listing ? null : item.externalListing?.venue ?? null],
       listing: {
-        minValue: [item.listing?.minValue]
+        minValue: [(item.listing ?? item.externalListing)?.minValue]
       },
     }))) as FormArray;
 
@@ -562,63 +566,126 @@ export class MarketComponent {
   }
 
   /**
-   * Submits a batch buy transaction for selected items
-   * Purchases multiple items that are currently listed for sale
+   * Buys the selected items: Mingo Mart's listings in one transaction, then each other market's
+   * (EtherPhunks) in one transaction of its own. Each gets its own notification; the second
+   * wallet prompt comes as soon as the first transaction is sent.
    */
   async submitBatchBuy(): Promise<void> {
     if (!this.bulkActionsForm.value.buyItems) return;
 
-    const { inEscrow } = await this.checkSelected(true);
+    const { inEscrow, inVenueEscrow } = await this.checkSelected(true);
+    const venueBuyable = await this.filterVenueBuyable(inVenueEscrow);
 
     const selected: { [string: MarketItem['hashId']]: MarketItem } = {};
-    inEscrow.forEach((item: MarketItem) => selected[item.hashId] = item);
+    [...inEscrow, ...venueBuyable].forEach((item: MarketItem) => selected[item.hashId] = item);
     this.selected = selected;
-
-    const hashIds = Object.keys(selected);
-
-    let notification: Notification = {
-      id: this.utilSvc.createIdFromString('buyHash' + hashIds.map((hashId: string) => hashId.substring(2)).join('')),
-      timestamp: Date.now(),
-      type: 'wallet',
-      function: 'buyHash',
-      hashId: hashIds[0],
-      hashIds,
-      isBatch: true,
-    };
-
-    this.store.dispatch(upsertNotification({ notification }));
     this.closeSlideout();
 
-    try {
-      if (!hashIds?.length) throw new Error('One or more items are no longer for sale.');
-
-      const hash = await this.web3Svc.batchBuyHashes(Object.values(selected));
-      if (!hash) throw new Error('Transaction failed');
-
-      notification = {
-        ...notification,
-        type: 'pending',
-        hash,
-      };
-      this.store.dispatch(upsertNotification({ notification }));
-
-      const receipt = await this.web3Svc.pollReceipt(hash!);
-      notification = {
-        ...notification,
-        type: 'complete',
-        hash: receipt.transactionHash,
-      };
-      this.store.dispatch(upsertNotification({ notification }));
-      this.clearSelectedAndClose();
-    } catch (err) {
-      console.log(err);
-      notification = {
-        ...notification,
-        type: 'error',
-        detail: err,
-      };
-      this.store.dispatch(upsertNotification({ notification }));
+    const byVenue = new Map<ExternalEscrowVenue, MarketItem[]>();
+    for (const item of venueBuyable) {
+      const venue = item.externalListing!.venue as ExternalEscrowVenue;
+      byVenue.set(venue, [...(byVenue.get(venue) || []), item]);
     }
+
+    const confirmations: Promise<boolean>[] = [];
+
+    if (inEscrow.length || !venueBuyable.length) {
+      const hashIds = inEscrow.map((item: MarketItem) => item.hashId);
+      confirmations.push((await this.sendBuy({
+        id: this.utilSvc.createIdFromString('buyHash' + hashIds.map((hashId: string) => hashId.substring(2)).join('')),
+        timestamp: Date.now(),
+        type: 'wallet',
+        function: 'buyHash',
+        hashId: hashIds[0],
+        hashIds,
+        isBatch: true,
+      }, async () => {
+        if (!hashIds.length) throw new Error('One or more items are no longer for sale.');
+        return this.web3Svc.batchBuyHashes(inEscrow);
+      })).done);
+    }
+
+    for (const [venue, items] of byVenue) {
+      const hashIds = items.map((item) => item.hashId);
+      const notification: Notification = {
+        id: this.utilSvc.createIdFromString('buyOnVenue' + venue + hashIds.map((hashId) => hashId.substring(2)).join('')),
+        timestamp: Date.now(),
+        type: 'wallet',
+        function: 'buyOnVenue',
+        venue,
+        slug: items[0].slug,
+        tokenId: items[0].tokenId,
+        hashId: hashIds[0],
+        hashIds,
+        isBatch: hashIds.length > 1,
+      };
+      confirmations.push((await this.sendBuy(notification, async () => {
+        const sent = await this.web3Svc.batchBuyOnVenue(venue, items.map((item) => ({
+          hashId: item.hashId,
+          seller: item.prevOwner!,
+          price: item.externalListing!.minValue,
+        })));
+        // Listings that changed since the page loaded were left out
+        if (sent.hashIds.length !== hashIds.length) {
+          const bought = items.filter((item) => sent.hashIds.includes(item.hashId));
+          Object.assign(notification, {
+            hashIds: sent.hashIds, hashId: sent.hashIds[0], isBatch: sent.hashIds.length > 1,
+            slug: bought[0].slug, tokenId: bought[0].tokenId,
+          });
+        }
+        return sent.hash;
+      })).done);
+    }
+
+    if ((await Promise.all(confirmations)).every(Boolean)) this.clearSelectedAndClose();
+  }
+
+  /**
+   * Sends one buy transaction and keeps its notification up to date. Returns once the transaction
+   * is sent (or failed to send); `done` says whether it then went through.
+   */
+  private async sendBuy(notification: Notification, send: () => Promise<string | undefined>): Promise<{ done: Promise<boolean> }> {
+    this.store.dispatch(upsertNotification({ notification }));
+
+    const fail = (err: unknown) => {
+      console.log(err);
+      this.store.dispatch(upsertNotification({ notification: { ...notification, type: 'error', detail: err } }));
+      return false;
+    };
+
+    let hash: string | undefined;
+    try {
+      hash = await send();
+      if (!hash) throw new Error('Transaction failed');
+    } catch (err) {
+      return { done: Promise.resolve(fail(err)) };
+    }
+
+    this.store.dispatch(upsertNotification({ notification: { ...notification, type: 'pending', hash } }));
+    const done = this.web3Svc.pollReceipt(hash).then((receipt) => {
+      this.store.dispatch(upsertNotification({
+        notification: { ...notification, type: 'complete', hash: receipt.transactionHash },
+      }));
+      return true;
+    }, fail);
+    return { done };
+  }
+
+  /**
+   * The items another market holds that Buy Selected can buy there: listed on that market (by the
+   * previous owner, which the database already checks), the market supports buying here, and not
+   * the connected wallet's own listing. Items must have passed the consensus check (checkSelected):
+   * EtherPhunks' contract doesn't check that the seller still has the item deposited.
+   */
+  async filterVenueBuyable(items: MarketItem[]): Promise<MarketItem[]> {
+    const walletAddress = (await this.web3Svc.getCurrentAddress())?.toLowerCase();
+    return items.filter((item: MarketItem) => {
+      const escrow = getExternalEscrow(item.owner);
+      return !!escrow?.canBuy
+        && item.consensus === true
+        && item.externalListing?.venue === escrow.venue
+        && item.prevOwner?.toLowerCase() !== walletAddress;
+    });
   }
 
   /**
@@ -628,7 +695,7 @@ export class MarketComponent {
    */
   selectedChange($event: any): void {
     this.selectedValue = Object.values(this.selected).reduce(
-      (acc: number, item: MarketItem) => acc += Number(item.listing?.minValue || '0'),
+      (acc: number, item: MarketItem) => acc += Number((item.listing ?? item.externalListing)?.minValue || '0'),
     0).toString();
 
     this.actionsState = {

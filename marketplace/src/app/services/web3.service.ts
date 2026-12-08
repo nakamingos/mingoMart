@@ -573,28 +573,83 @@ export class Web3Service {
    * the listing so the buyer pays what the page showed, to the seller it showed.
    */
   async buyOnVenue(venue: ExternalEscrowVenue, hashId: string, seller: string, price: string): Promise<string | undefined> {
+    const [result] = await this.checkVenueListings(venue, [{ hashId, seller, price }]);
+    if (result.problem) throw new Error(result.problem);
+    return this.writeVenueBuy(venue, [result]);
+  }
+
+  /**
+   * Buys several of another market's listings in one transaction. Listings that ended or changed
+   * since the page loaded are left out (the market's batch buy would otherwise fail whole). As with
+   * buyOnVenue, callers confirm first that the market still holds each item for its seller.
+   * Returns the transaction hash and the hashIds it buys.
+   */
+  async batchBuyOnVenue(
+    venue: ExternalEscrowVenue,
+    items: { hashId: string; seller: string; price: string }[],
+  ): Promise<{ hash: string | undefined; hashIds: string[] }> {
+    const buyable = (await this.checkVenueListings(venue, items)).filter((item) => !item.problem);
+    if (!buyable.length) throw new Error('None of these listings are still for sale at that price');
+    const hash = await this.writeVenueBuy(venue, buyable);
+    return { hash, hashIds: buyable.map((item) => item.hashId) };
+  }
+
+  /** Each listing as the market's contract has it now, with why the connected wallet can't buy it, if so */
+  private async checkVenueListings(
+    venue: ExternalEscrowVenue,
+    items: { hashId: string; seller: string; price: string }[],
+  ): Promise<{ hashId: `0x${string}`; seller: `0x${string}`; price: bigint; problem: string | null }[]> {
     const escrow = this.requireEscrow(venue, 'canBuy');
-    const id = hashId as `0x${string}`;
     const buyer = getAccount(this.config).address?.toLowerCase();
     if (!buyer) throw new Error('Connect a wallet');
 
     switch (venue) {
       case 'etherphunks-market': {
-        const [isForSale, , listedBy, minValue, onlySellTo] = await readContract(this.l1Client, {
-          address: escrow.address,
-          abi: etherPhunksMarketAbi,
-          functionName: 'phunksOfferedForSaleByOwner',
-          args: [seller as `0x${string}`, id],
+        const results = await multicall(this.l1Client, {
+          contracts: items.map(({ hashId, seller }) => ({
+            address: escrow.address,
+            abi: etherPhunksMarketAbi,
+            functionName: 'phunksOfferedForSaleByOwner',
+            args: [seller as `0x${string}`, hashId as `0x${string}`],
+          } as const)),
+          allowFailure: false,
         });
-        if (!isForSale) throw new Error('This listing has ended');
-        if (listedBy.toLowerCase() !== seller.toLowerCase() || minValue !== BigInt(price)) {
-          throw new Error('This listing has changed. Reload the page.');
+        return items.map(({ hashId, seller, price }, i) => {
+          const [isForSale, , listedBy, minValue, onlySellTo] = results[i];
+          let problem: string | null = null;
+          if (!isForSale) problem = 'This listing has ended';
+          else if (listedBy.toLowerCase() !== seller.toLowerCase() || minValue !== BigInt(price)) {
+            problem = 'This listing has changed. Reload the page.';
+          } else if (listedBy.toLowerCase() === buyer) problem = 'This is your own listing';
+          else if (onlySellTo !== zeroAddress && onlySellTo.toLowerCase() !== buyer) {
+            problem = 'This listing is reserved for someone else';
+          }
+          return { hashId: hashId as `0x${string}`, seller: listedBy, price: minValue, problem };
+        });
+      }
+      default:
+        throw new Error(`Buying on ${venue} is not supported`);
+    }
+  }
+
+  /** Sends the market's buy for checked listings: its single buy for one, its batch buy for more */
+  private async writeVenueBuy(
+    venue: ExternalEscrowVenue,
+    listings: { hashId: `0x${string}`; seller: `0x${string}`; price: bigint }[],
+  ): Promise<string | undefined> {
+    const escrow = this.requireEscrow(venue, 'canBuy');
+    switch (venue) {
+      case 'etherphunks-market': {
+        if (listings.length === 1) {
+          const [{ seller, hashId, price }] = listings;
+          return this.writeVenueContract(escrow, etherPhunksMarketAbi, 'buyPhunkFromOwner', [seller, hashId, price], price);
         }
-        if (listedBy.toLowerCase() === buyer) throw new Error("This is your own listing");
-        if (onlySellTo !== zeroAddress && onlySellTo.toLowerCase() !== buyer) {
-          throw new Error('This listing is reserved for someone else');
-        }
-        return this.writeVenueContract(escrow, etherPhunksMarketAbi, 'buyPhunkFromOwner', [listedBy, id, minValue], minValue);
+        const total = listings.reduce((sum, { price }) => sum + price, BigInt(0));
+        return this.writeVenueContract(escrow, etherPhunksMarketAbi, 'batchBuyPhunksFromOwners', [
+          listings.map(({ seller }) => seller),
+          listings.map(({ hashId }) => hashId),
+          listings.map(({ price }) => price),
+        ], total);
       }
       default:
         throw new Error(`Buying on ${venue} is not supported`);

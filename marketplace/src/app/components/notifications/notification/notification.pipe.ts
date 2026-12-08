@@ -65,6 +65,7 @@ export class NotificationPipe implements PipeTransform {
         transferHash: 'Transfer <span class="highlight">%length%</span> items',
         withdrawHash: 'Withdraw <span class="highlight">%length%</span> items from Escrow',
         withdrawFromVenue: 'Withdraw <span class="highlight">%length%</span> items from %venue%',
+        buyOnVenue: 'Buy <span class="highlight">%length%</span> items on %venue%',
       },
     },
     body: {

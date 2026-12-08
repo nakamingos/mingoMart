@@ -20,7 +20,7 @@ export class CalcPipe implements PipeTransform {
     // console.log(value)
 
     if (type === 'lowestListingPrice') {
-      let val = Math.min(...value.map((item) => Number(formatEther(BigInt(item.listing!.minValue!)))));
+      let val = Math.min(...value.map((item) => Number(formatEther(BigInt((item.listing ?? item.externalListing)!.minValue!)))));
       return val;
     }
 
@@ -40,7 +40,7 @@ export class CalcPipe implements PipeTransform {
     }
 
     if (type === 'totalListingsValue') {
-      let val = value.reduce((sum, obj) => sum + Number(formatEther(BigInt(obj.listing!.minValue!))), 0);
+      let val = value.reduce((sum, obj) => sum + Number(formatEther(BigInt((obj.listing ?? obj.externalListing)!.minValue!))), 0);
       return val;
     }
 

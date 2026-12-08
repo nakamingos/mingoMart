@@ -44,7 +44,7 @@
                   @if (
                     (
                       (marketType === 'owned' && ((routeParamAddress$ | async) | lowercase) === walletAddress) ||
-                      (marketType === 'listings' && (advancedMode$ | async))
+                      marketType === 'listings'
                     )
                   ) {
                     <div class="select-buttons">
@@ -313,6 +313,9 @@
           <div class="value-wrapper">
             <span class="token">
               #{{ item.value.tokenId }}
+              @if (item.value.venue) {
+                <app-venue-logo [venue]="item.value.venue" />
+              }
             </span>
             <span class="eth">
               {{ ($safeNavigationMigration(item.value.listing?.minValue) | weiToEth) | number }}Ξ
