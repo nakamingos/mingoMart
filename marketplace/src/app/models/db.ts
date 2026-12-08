@@ -108,6 +108,7 @@ export interface ExternalListing {
   venue: EventVenue
   createdAt: string
   minValue: string
+  listedBy?: string
   /** For a wrapped item: how many items the listing sells together */
   bundleSize?: number
 }

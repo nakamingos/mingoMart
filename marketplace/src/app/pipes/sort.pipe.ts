@@ -41,7 +41,7 @@ export class SortPipe implements PipeTransform {
     }
 
     if (sort === SortOption.RECENTLY_LISTED) {
-      sorted = sorted.sort((a, b) => this.dateToNumber(b.listing?.createdAt) - this.dateToNumber(a.listing?.createdAt));
+      sorted = sorted.sort((a, b) => this.dateToNumber((b.listing ?? b.externalListing)?.createdAt) - this.dateToNumber((a.listing ?? a.externalListing)?.createdAt));
     }
 
     if (sort === SortOption.RANK_HIGH) {

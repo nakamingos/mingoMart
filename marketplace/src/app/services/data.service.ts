@@ -279,6 +279,8 @@ export class DataService {
           listing: item.ethscription.listing ? item.ethscription.listing[0] : null,
           bid: item.ethscription.bid ? item.ethscription.bid[0] : null,
           auction: item.ethscription.auction ? item.ethscription.auction[0] : null,
+          // A listing on another market Mingo Mart can buy from (the database only returns those)
+          externalListing: item.ethscription.externalListing ?? null,
         }
       })),
       switchMap((res: any) => this.attributesSvc.addAttributes(slug, res)),

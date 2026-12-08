@@ -72,7 +72,11 @@ export const marketStateReducer: ActionReducer<MarketState, Action> = createRedu
     const setMarketData = {
       ...state,
       marketData,
-      listings: marketData?.filter((item: MarketItem) => item.listing && item.listing.minValue !== '0'),
+      // Ours, and ones on other markets Mingo Mart can buy from
+      listings: marketData?.filter((item: MarketItem) => {
+        const listing = item.listing ?? item.externalListing;
+        return listing && listing.minValue !== '0';
+      }),
       bids: marketData?.filter((item: MarketItem) => item.bid && item.bid.value !== '0'),
     };
     return setMarketData
