@@ -568,8 +568,10 @@ export class ExternalVenuesService {
 
       if (decoded.eventName === 'PhunkBought') {
         const { fromAddress, toAddress, value } = decoded.args;
-        // Only valid listings are stored, so a sale without one isn't a real sale.
-        if (!await this.storageSvc.getListing(hashId, 'etherphunks-market')) continue;
+        // Only valid listings are stored, so a sale without one isn't a real sale. Since V2_2 anyone
+        // who might have deposited an item can list and sell it; only the stored seller's sale is real.
+        const listing = await this.storageSvc.getListing(hashId, 'etherphunks-market');
+        if (!listing || listing.listedBy?.toLowerCase() !== fromAddress.toLowerCase()) continue;
 
         const event: Event = {
           ...base,
@@ -603,6 +605,51 @@ export class ExternalVenuesService {
         }
 
         await this.storageSvc.removeListing(hashId, 'etherphunks-market');
+      }
+
+      // Since the V2_2 upgrade: listings are per seller, so a delisting only ends that seller's
+      if (decoded.eventName === 'PhunkNoLongerForSaleByOwner') {
+        const seller = decoded.args.seller.toLowerCase();
+        const listing = await this.storageSvc.getListing(hashId, 'etherphunks-market');
+        if (!listing || listing.listedBy?.toLowerCase() !== seller) continue;
+
+        if (seller === ethscription.prevOwner?.toLowerCase()) {
+          const event: Event = {
+            ...base,
+            type: 'HashNoLongerForSale',
+            from: seller,
+            to: zeroAddress,
+            value: '0',
+          };
+
+          // Save the event first. Without the listing, a retry would ignore the delisting.
+          await this.storageSvc.addEvents([event]);
+          events.push(event);
+        }
+
+        await this.storageSvc.removeListing(hashId, 'etherphunks-market');
+      }
+
+      if (decoded.eventName === 'PhunkOfferedByOwner') {
+        const { toAddress, minValue } = decoded.args;
+        const seller = decoded.args.seller.toLowerCase();
+        // Anyone who might have deposited it can list it; only the real depositor's listing counts
+        const sellerIsEscrowOwner =
+          (!ethscription.prevOwner || ethscription.prevOwner.toLowerCase() === seller) &&
+          ethscription.owner?.toLowerCase() === ETHERPHUNKS_MARKET_ADDRESS_L1;
+        if (!sellerIsEscrowOwner) {
+          Logger.warn('EtherPhunks listing not created by the escrowing owner; ignored', hashId);
+          continue;
+        }
+
+        await this.storageSvc.createListing(transaction, createdAt, hashId, toAddress, minValue, 'etherphunks-market', false, seller);
+        events.push({
+          ...base,
+          type: 'HashOffered',
+          from: seller,
+          to: toAddress.toLowerCase(),
+          value: minValue.toString(),
+        });
       }
 
       if (decoded.eventName === 'PhunkOffered') {

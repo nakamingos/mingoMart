@@ -502,8 +502,14 @@ export const blurExchangeL1 = [
   },
 ] as const;
 
+/**
+ * EtherPhunks' market. Since its V2_2 upgrade (Dec 2026, Floored-style listings kept per seller),
+ * listings and delistings emit the ...ByOwner events; the older events are from before.
+ */
 export const etherPhunksMarketL1 = parseAbi([
   'event PhunkOffered(bytes32 indexed phunkId, uint256 minValue, address indexed toAddress)',
   'event PhunkBought(bytes32 indexed phunkId, uint256 value, address indexed fromAddress, address indexed toAddress)',
   'event PhunkNoLongerForSale(bytes32 indexed phunkId)',
+  'event PhunkOfferedByOwner(address indexed seller, bytes32 indexed phunkId, uint256 minValue, address indexed toAddress)',
+  'event PhunkNoLongerForSaleByOwner(address indexed seller, bytes32 indexed phunkId)',
 ]);
