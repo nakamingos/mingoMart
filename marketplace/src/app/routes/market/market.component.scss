@@ -198,8 +198,13 @@
         padding-right: 2rem;
 
         .label {}
+        // Like the selected count: the toolbar is green in dark mode
         .value {
-          color: rgba(var(--green), 1);
+          color: rgba(var(--highlight), 1);
+
+          :host-context(body[data-theme="light"]) & {
+            color: rgba(var(--green), 1);
+          }
         }
       }
 
