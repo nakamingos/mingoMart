@@ -119,18 +119,23 @@
     }
   }
 
+  // Side by side: Filter by Attribute, All and Select on the left, Sort on the right. Stacked
+  // (narrower screens, below): Sort on top, the buttons under it.
   .toolbar {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 1rem;
 
-    .left {}
+    .left {
+      order: 2;
+    }
 
     .right {
+      order: 1;
       display: flex;
       align-items: center;
-      justify-content: flex-end;
+      justify-content: flex-start;
       gap: 1rem;
     }
   }
@@ -238,10 +243,12 @@
       gap: 1rem;
 
       .left {
+        order: 0;
         width: 100%;
       }
 
       .right {
+        order: 0;
         justify-content: space-between;
         gap: 1rem;
 
