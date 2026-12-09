@@ -32,9 +32,7 @@
       <!-- {{ connected$ | async | json }} -->
       @if ((connected$ | async)) {
         @if ((walletAddress$ | async); as address) {
-          <a
-            [routerLink]="['/', 'curated', $safeNavigationMigration((activeCollection$ | async)?.slug), 'market', 'owned']"
-            [queryParams]="{ address }">
+          <a [routerLink]="['/', address]">
 
             <app-address [address]="address" />
           </a>

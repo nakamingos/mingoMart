@@ -182,37 +182,7 @@ export class DataService {
 
     const fetch$ = from(query).pipe(
       map((res: any) => res.data),
-      map((res: any[]) => res.map((item: any) => {
-        const ethscription = item.ethscription;
-        // 'escrow' is set when an escrow contract holds the item for this address; 'listing' is
-        // that contract's venue's listing. 'wrap' is set when this address holds the wrapper of
-        // an item that's wrapped (e.g. in an Emblem vault); 'listing' is then its OpenSea listing.
-        const isEscrowed =
-          ethscription.ethscription.owner === environment.marketAddress
-          && ethscription.ethscription.prevOwner === address;
-        // Our auction house is an escrow contract too, but not another market
-        const isAuctioned = ethscription.escrow?.venue === 'mingomart-auction';
-        const escrowVenue = isAuctioned ? null : (ethscription.escrow?.venue ?? null);
-        const venueListing = ethscription.listing ? ethscription.listing[0] : null;
-        const wrap: MarketItem['wrap'] = ethscription.wrap ?? null;
-        return {
-          ...ethscription.ethscription,
-          wrap,
-          listing: isEscrowed ? venueListing : null,
-          externalListing: !isEscrowed && (escrowVenue || wrap) && venueListing
-            ? { ...venueListing, bundleSize: wrap?.bundleSize }
-            : null,
-          escrowVenue: isEscrowed ? null : escrowVenue,
-          bid: ethscription.bid ? ethscription.bid[0] : null,
-          auction: ethscription.auction ?? null,
-          isAuctioned,
-          isEscrowed,
-          isBridged:
-            ethscription.ethscription.owner === environment.bridgeAddress
-            && ethscription.ethscription.prevOwner === address,
-          attributes: [],
-        };
-      })),
+      map((res: any[]) => res.map((item: any) => this.mapOwnedItem(item, address))),
       switchMap((res: any) => this.attributesSvc.addAttributes(slug, res)),
     ) as Observable<MarketItem[]>;
 
@@ -222,6 +192,74 @@ export class DataService {
         switchMap(() => fetch$)
       )
     );
+  }
+
+  /**
+   * Fetches market items owned by an address in every active collection (the wallet page), with
+   * when the address got each one (receivedAt). Each collection's items are the same as its Owned
+   * grid's; attributes aren't loaded. Refetches when an item in one of `slugs` changes, as an Owned
+   * grid does for its collection.
+   * @param address Owner address
+   * @param slugs The active collections
+   */
+  fetchOwnedAllCollections(address: string, slugs: string[]): Observable<MarketItem[]> {
+    if (!address) return of([]);
+    address = address.toLowerCase();
+
+    const fetch$ = defer(() => from(supabase.rpc(
+      'fetch_ethscriptions_owned_all_collections' + this.suffix,
+      { address }
+    ))).pipe(
+      map((res: any) => {
+        if (res.error) throw res.error;
+        return (res.data as any[]).map((item) => this.mapOwnedItem(item, address));
+      }),
+    );
+
+    return merge(
+      fetch$,
+      merge(...slugs.map((slug) => this.watchEthscriptionsBySlug(slug))).pipe(
+        debounceTime(1000),
+        switchMap(() => fetch$),
+      ),
+    );
+  }
+
+  /** One row of an owned-items RPC as a MarketItem, from the point of view of its owner */
+  private mapOwnedItem(item: any, address: string): MarketItem {
+    const ethscription = item.ethscription;
+    // 'escrow' is set when an escrow contract holds the item for this address; 'listing' is
+    // that contract's venue's listing. 'wrap' is set when this address holds the wrapper of
+    // an item that's wrapped (e.g. in an Emblem vault); 'listing' is then its OpenSea listing.
+    const isEscrowed =
+      ethscription.ethscription.owner === environment.marketAddress
+      && ethscription.ethscription.prevOwner === address;
+    // Our auction house is an escrow contract too, but not another market
+    const isAuctioned = ethscription.escrow?.venue === 'mingomart-auction';
+    const escrowVenue = isAuctioned ? null : (ethscription.escrow?.venue ?? null);
+    const venueListing = ethscription.listing ? ethscription.listing[0] : null;
+    const wrap: MarketItem['wrap'] = ethscription.wrap ?? null;
+    return {
+      ...ethscription.ethscription,
+      wrap,
+      listing: isEscrowed ? venueListing : null,
+      externalListing: !isEscrowed && (escrowVenue || wrap) && venueListing
+        ? { ...venueListing, bundleSize: wrap?.bundleSize }
+        : null,
+      escrowVenue: isEscrowed ? null : escrowVenue,
+      bid: ethscription.bid ? ethscription.bid[0] : null,
+      auction: ethscription.auction ?? null,
+      isAuctioned,
+      isEscrowed,
+      isBridged:
+        ethscription.ethscription.owner === environment.bridgeAddress
+        && ethscription.ethscription.prevOwner === address,
+      receivedAt: ethscription.receivedAt ?? null,
+      cost: ethscription.cost ?? null,
+      lastSale: ethscription.lastSale ?? null,
+      collectionFloor: ethscription.collectionFloor ?? null,
+      attributes: [],
+    };
   }
 
   /**
@@ -281,6 +319,9 @@ export class DataService {
           auction: item.ethscription.auction ? item.ethscription.auction[0] : null,
           // A listing on another market Mingo Mart can buy from (the database only returns those)
           externalListing: item.ethscription.externalListing ?? null,
+          lastSale: item.ethscription.lastSale ?? null,
+          lastSoldAt: item.ethscription.lastSoldAt ?? null,
+          lastTransferredAt: item.ethscription.lastTransferredAt ?? null,
         }
       })),
       switchMap((res: any) => this.attributesSvc.addAttributes(slug, res)),

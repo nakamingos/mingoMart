@@ -1,8 +1,8 @@
-import { Component, input, ChangeDetectionStrategy } from '@angular/core';
+import { Component, computed, input, ChangeDetectionStrategy } from '@angular/core';
 import { AsyncPipe, DecimalPipe, LowerCasePipe, NgTemplateOutlet } from '@angular/common';
 import { ActivatedRoute, RouterModule } from '@angular/router';
 
-import { from, map, switchMap, tap } from 'rxjs';
+import { combineLatest, from, map, of, switchMap, tap } from 'rxjs';
 import { Store } from '@ngrx/store';
 
 import { selectConfig, selectWalletAddress } from '@/state/app/app-state.selectors';
@@ -17,6 +17,7 @@ import { WalletAddressDirective } from '@/directives/wallet-address.directive';
 import { AddressVenueLogoComponent } from '@/components/address-venue-logo/address-venue-logo.component';
 
 import { ChatService } from '@/services/chat.service';
+import { Web3Service } from '@/services/web3.service';
 
 import { environment } from '@environments/environment';
 
@@ -51,26 +52,34 @@ export class MarketHeaderComponent {
   };
 
   marketType = input.required<MarketType>();
-  collection = input.required<Collection>();
+  /** None on the wallet page (wallet/:address), which has every collection's items */
+  collection = input<Collection | null>(null);
   marketItemData = input.required<{ data: MarketItem[]; total: number; }>();
+
+  /** The wallet page: how many collections its items are from */
+  collectionCount = computed(() => new Set(this.marketItemData().data.map((item) => item.slug)).size);
 
   config$ = this.store.select(selectConfig);
   walletAddress$ = this.store.select(selectWalletAddress).pipe(
     tap((address) => console.log('walletAddress$', address))
   );
 
-  routeParamAddress$ = this.route.queryParams.pipe(
-    map((params) => params['address'])
+  // ?address= on a collection's Owned page; the path on the wallet page, where it can be an ENS name
+  routeParamAddress$ = combineLatest([this.route.paramMap, this.route.queryParams]).pipe(
+    map(([params, queryParams]) => queryParams['address'] ?? params.get('address') ?? null),
+    switchMap((address) => address ? from(this.web3Svc.resolveAddress(address)) : of(null)),
+    map((address) => address ?? undefined),
   );
 
   isChattable$ = this.routeParamAddress$.pipe(
-    switchMap((address) => from(this.chatSvc.checkIfUserIsOnNetwork(address))),
+    switchMap((address) => address ? from(this.chatSvc.checkIfUserIsOnNetwork(address)) : of(false)),
   )
 
   constructor(
     private store: Store<GlobalState>,
     private route: ActivatedRoute,
-    private chatSvc: ChatService
+    private chatSvc: ChatService,
+    private web3Svc: Web3Service,
   ) {}
 
   /**

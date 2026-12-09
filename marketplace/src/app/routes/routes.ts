@@ -2,6 +2,10 @@ import { Routes } from '@angular/router';
 
 import { InitialCollectionGuard } from '@/guards/initial-collection.guard';
 
+function isAddressOrEns(path: string): boolean {
+  return /^0x[0-9a-fA-F]{40}$/.test(path) || /^[^/]+\.eth$/i.test(path);
+}
+
 export const routes: Routes = [
   {
     path: '',
@@ -30,6 +34,18 @@ export const routes: Routes = [
   {
     path: 'details/:hashId',
     loadComponent: () => import('@/routes/item-view/item-view.component').then(mod => mod.ItemViewComponent)
+  },
+  {
+    // /<address or ENS name>: everything it owns, in every collection (the market page's Owned
+    // grid, mixed). Before collections: their slugs are never addresses or names.
+    matcher: (segments) => {
+      if (segments.length === 1 && isAddressOrEns(segments[0].path)) {
+        return { consumed: segments, posParams: { address: segments[0] } };
+      }
+      return null;
+    },
+    data: { walletPage: true },
+    loadComponent: () => import('@/routes/market/market.component').then(mod => mod.MarketComponent)
   },
   {
     matcher: (segments) => {

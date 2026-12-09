@@ -7,7 +7,7 @@ import { Store } from '@ngrx/store';
 import { NgxPaginationModule } from 'ngx-pagination';
 import { LazyImageModule } from '@/modules/lazy-image.module';
 
-import { filter, map, tap } from 'rxjs';
+import { combineLatest, filter, from, map, of, switchMap, tap } from 'rxjs';
 
 import { MarketSortsComponent } from './components/market-sorts/market-sorts.component';
 import { MarketHeaderComponent } from './components/market-header/market-header.component';
@@ -36,6 +36,7 @@ import * as dataStateSelectors from '@/state/data/data-state.selectors';
 import * as marketStateSelectors from '@/state/market/market-state.selectors';
 import { upsertNotification } from '@/state/notification/notification.actions';
 import { ExternalEscrowVenue, getExternalEscrow, getExternalEscrowByVenue } from '@/constants/escrow-venues';
+import { walletSorts } from '@/constants/sorts';
 
 import { environment } from '@environments/environment';
 
@@ -83,6 +84,13 @@ export class MarketComponent {
 
   escrowAddress = environment.marketAddress;
 
+  /**
+   * The wallet page (/<address or ENS name>): the Owned grid of every collection, mixed. No
+   * collection, so no attribute filters.
+   */
+  isWalletPage = this.route.snapshot.data['walletPage'] === true;
+  walletSorts = walletSorts;
+
   filtersVisible: boolean = false;
 
   bulkActionsForm = this.fb.group({
@@ -120,8 +128,11 @@ export class MarketComponent {
   activeCollection$ = this.store.select(dataStateSelectors.selectActiveCollection);
   walletAddress$ = this.store.select(appStateSelectors.selectWalletAddress);
 
-  routeParamAddress$ = this.route.queryParams.pipe(
-    map((params) => params['address'])
+  // ?address= on a collection's Owned page; the path on the wallet page, where it can be an ENS name
+  routeParamAddress$ = combineLatest([this.route.paramMap, this.route.queryParams]).pipe(
+    map(([params, queryParams]) => queryParams['address'] ?? params.get('address') ?? null),
+    switchMap((address) => address ? from(this.web3Svc.resolveAddress(address)) : of(null)),
+    map((address) => address ?? undefined),
   );
 
   slideoutActive$ = this.store.select(appStateSelectors.selectSlideoutActive).pipe(

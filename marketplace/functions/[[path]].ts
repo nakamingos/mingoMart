@@ -98,6 +98,9 @@ function cardPathFor(pathname: string): string | null {
     return HASH_ID.test(segments[1]) ? `/cards/ethscription/${segments[1].toLowerCase()}` : null;
   }
 
+  // /<address or ENS name> (everything it owns): no card
+  if (segments.length === 1 && (/^0x[0-9a-fA-F]{40}$/.test(segments[0]) || segments[0].includes('.'))) return null;
+
   // /<slug> and /<slug>/market/<listing type>: the collection's card
   const slug = segments[0];
   const isCollectionPage = segments.length === 1 || (segments.length === 3 && segments[1] === 'market');

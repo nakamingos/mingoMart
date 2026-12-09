@@ -1,10 +1,16 @@
 <div class="header-wrapper">
   <div class="left">
-    <a class="button" [routerLink]="['/', 'curated', collection().slug]">
-      <ng-template [ngTemplateOutlet]="prevIcon" />
-      {{ collection().name }}
-    </a>
-    <h1 i18n>{{ marketTitles[marketType()].replace('%collectionName%', collection().pluralName) }}</h1>
+    @let headerCollection = collection();
+    @if (headerCollection) {
+      <a class="button" [routerLink]="['/', 'curated', headerCollection.slug]">
+        <ng-template [ngTemplateOutlet]="prevIcon" />
+        {{ headerCollection.name }}
+      </a>
+      <h1 i18n>{{ marketTitles[marketType()].replace('%collectionName%', headerCollection.pluralName) }}</h1>
+    } @else {
+      <!-- The wallet page: every collection -->
+      <h1 i18n>Ethscriptions Owned</h1>
+    }
 
     @if ((routeParamAddress$ | async); as address) {
       <h2>
@@ -26,7 +32,14 @@
       </h2>
     }
 
-    <h3>Showing <span class="highlight">{{ marketItemData().total | number }}</span> of {{ collection().supply | number }}</h3>
+    @if (headerCollection) {
+      <h3>Showing <span class="highlight">{{ marketItemData().total | number }}</span> of {{ headerCollection.supply | number }}</h3>
+    } @else {
+      <h3>
+        Showing <span class="highlight">{{ marketItemData().total | number }}</span>
+        from {{ collectionCount() | number }} {{ collectionCount() === 1 ? 'collection' : 'collections' }}
+      </h3>
+    }
   </div>
 </div>
 

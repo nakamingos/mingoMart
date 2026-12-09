@@ -4,7 +4,7 @@ import { Actions, createEffect, ofType } from '@ngrx/effects';
 import { ROUTER_NAVIGATION, RouterNavigationPayload, getRouterSelectors } from '@ngrx/router-store';
 import { Store } from '@ngrx/store';
 
-import { combineLatest, distinctUntilChanged, filter, from, map, mergeMap, of, scan, switchMap, tap, withLatestFrom } from 'rxjs';
+import { combineLatest, distinctUntilChanged, filter, forkJoin, from, map, mergeMap, of, scan, switchMap, take, tap, withLatestFrom } from 'rxjs';
 
 import * as marketStateActions from '../market/market-state.actions';
 import * as marketStateSelectors from '../market/market-state.selectors';
@@ -16,10 +16,14 @@ import * as appStateActions from '../app/app-state.actions';
 import * as appStateSelectors from '../app/app-state.selectors';
 
 import { DataService } from '@/services/data.service';
+import { AttributesService } from '@/services/attributes.service';
+import { Web3Service } from '@/services/web3.service';
 import { MarketState, MarketType } from '@/models/market.state';
 
 import { MarketItem, Event } from '@/models/db';
-import { defaultSort, marketSorts } from '@/constants/sorts';
+import { defaultSort, marketSorts, walletDefaultSort } from '@/constants/sorts';
+import { SortOption } from '@/models/sorts.model';
+import { Collection } from '@/models/data.state';
 
 const EVENT_PAGE_SIZE = 24;
 /** Past each page: enough for the biggest bundle's cards (12 items: its sale and its transfers) */
@@ -39,7 +43,9 @@ export class MarketStateEffects {
       this.store.select(appStateSelectors.selectConfig),
     ),
     mergeMap(([{ payload }, queryParams, routeParams, config]) => {
-      const marketType = routeParams['marketType'] as MarketType;
+      // The wallet page (wallet/:address) is an Owned grid of every collection
+      const isWalletPage = !routeParams['marketType'] && !!routeParams['address'];
+      const marketType = (isWalletPage ? 'owned' : routeParams['marketType']) as MarketType;
 
       const actions: any[] = [
         marketStateActions.setMarketType({ marketType }),
@@ -58,7 +64,7 @@ export class MarketStateEffects {
       }
 
       actions.push(marketStateActions.setActiveTraitFilters({ traitFilters: queryParams }));
-      actions.push(marketStateActions.setActiveSort({ activeSort: defaultSort[marketType] }));
+      actions.push(marketStateActions.setActiveSort({ activeSort: isWalletPage ? walletDefaultSort : defaultSort[marketType] }));
       return actions;
     })
   ));
@@ -69,12 +75,15 @@ export class MarketStateEffects {
       this.store.select(marketStateSelectors.selectMarketType),
       this.store.select(getRouterSelectors().selectRouteParam('slug')),
       this.store.select(getRouterSelectors().selectQueryParam('address')),
+      this.store.select(getRouterSelectors().selectRouteParam('address')),
     ),
     filter(([, marketType]) => marketType !== 'all'),
-    switchMap(([action, marketType, marketSlug, queryAddress]) => {
-      // Likely exited market route so we clear some state
-
+    switchMap(([action, marketType, marketSlug, queryAddress, walletPageAddress]) => {
       // console.log({ action, marketType, marketSlug, queryAddress });
+
+      if (marketType === 'owned' && walletPageAddress) return this.walletPageItems(walletPageAddress);
+
+      // Likely exited market route so we clear some state
 
       if (!marketType || !marketSlug) {
         this.store.dispatch(marketStateActions.clearActiveMarketRouteData());
@@ -292,10 +301,57 @@ export class MarketStateEffects {
   //   )),
   // ), { dispatch: false });
 
+  /**
+   * The wallet page's items: the address's (or ENS name's) in every active collection, each with
+   * its collection (for its image background). Ranks only once a rank sort is picked: they need
+   * each collection's attributes file, megabytes for the big ones.
+   */
+  private walletPageItems(addressOrEns: string) {
+    const ranksWanted$ = this.store.select(marketStateSelectors.selectActiveSort).pipe(
+      map((sort) => sort === SortOption.RANK_LOW || sort === SortOption.RANK_HIGH),
+      scan((wanted, rankSort) => wanted || rankSort, false),
+      distinctUntilChanged(),
+    );
+
+    return from(this.web3Svc.resolveAddress(addressOrEns)).pipe(
+      switchMap((address) => !address ? of([] as MarketItem[]) : this.store.select(dataStateSelectors.selectCollections).pipe(
+        map((collections) => (collections || []).filter((collection) => collection.active)),
+        filter((collections) => collections.length > 0),
+        distinctUntilChanged((a, b) => a.map((c) => c.slug).join() === b.map((c) => c.slug).join()),
+        switchMap((collections) => {
+          const bySlug = new Map(collections.map((collection) => [collection.slug, collection]));
+          return combineLatest([
+            this.dataSvc.fetchOwnedAllCollections(address, [...bySlug.keys()]),
+            ranksWanted$,
+          ]).pipe(
+            switchMap(([items, withRanks]) => withRanks ? this.addRanks(items, bySlug) : of(items)),
+            map((items) => items.map((item) => ({ ...item, collection: bySlug.get(item.slug) }))),
+          );
+        }),
+      )),
+    );
+  }
+
+  /** Each collection's attributes (with its ranks) on its items; collections without ranks skipped */
+  private addRanks(items: MarketItem[], collections: Map<string, Collection>) {
+    const bySlug = new Map<string, MarketItem[]>();
+    for (const item of items) bySlug.set(item.slug, [...(bySlug.get(item.slug) || []), item]);
+
+    return forkJoin([...bySlug].map(([slug, slugItems]) =>
+      collections.get(slug)?.rarity === 'none'
+        ? of(slugItems)
+        : this.attributesSvc.addAttributes(slug, slugItems).pipe(take(1))
+    )).pipe(
+      map((groups) => groups.flat()),
+    );
+  }
+
   constructor(
     private store: Store<GlobalState>,
     private actions$: Actions,
-    private dataSvc: DataService
+    private dataSvc: DataService,
+    private attributesSvc: AttributesService,
+    private web3Svc: Web3Service,
   ) {}
 
 }

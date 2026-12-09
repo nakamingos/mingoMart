@@ -2,7 +2,12 @@
   <div class="inner">
 
     @if ((activeMarketRouteData$ | async); as marketItemData) {
-      @if ((activeCollection$ | async); as collection) {
+      @if (isWalletPage) {
+        <app-market-header
+          [marketType]="marketType"
+          [marketItemData]="marketItemData"
+        />
+      } @else if ((activeCollection$ | async); as collection) {
         <app-market-header
           [marketType]="marketType"
           [collection]="collection"
@@ -10,9 +15,11 @@
         />
       }
 
+      @let gridCollection = isWalletPage ? null : (activeCollection$ | async);
+
       @let routeParamAddress = (routeParamAddress$ | async);
       @let showComments = routeParamAddress && (globalConfig$ | async)?.comments;
-      @let routeParamAddressEns = (routeParamAddress | address) | async;
+      @let routeParamAddressEns = routeParamAddress ? ((routeParamAddress | address) | async) : null;
 
       <div class="content-wrapper" [class.comments-active]="showComments">
         <div class="left">
@@ -22,23 +29,26 @@
                 <app-market-sorts
                   [marketType]="marketType"
                   [activeSort]="(activeSort$ | async)!"
-                  [hasRanks]="$safeNavigationMigration((activeCollection$ | async)?.rarity) !== 'none'"
+                  [hasRanks]="isWalletPage || $safeNavigationMigration((activeCollection$ | async)?.rarity) !== 'none'"
+                  [sortOptions]="isWalletPage ? walletSorts : null"
                 />
               </div>
 
               <div class="right">
-                <button
-                  class="filters-button"
-                  [class.active]="filtersVisible"
-                  (click)="toggleFilters()">
+                @if (!isWalletPage) {
+                  <button
+                    class="filters-button"
+                    [class.active]="filtersVisible"
+                    (click)="toggleFilters()">
 
-                  @if ((activeTraitFilters$ | async); as filters) {
-                    @if (countActiveTraitFilters(filters)) {
-                      <div class="count">{{ countActiveTraitFilters(filters) }}</div>
+                    @if ((activeTraitFilters$ | async); as filters) {
+                      @if (countActiveTraitFilters(filters)) {
+                        <div class="count">{{ countActiveTraitFilters(filters) }}</div>
+                      }
                     }
-                  }
-                  Filter by Attribute
-                </button>
+                    Filter by Attribute
+                  </button>
+                }
 
                 @if ((walletAddress$ | async); as walletAddress) {
                   @if (
@@ -108,7 +118,7 @@
             }
           </div>
 
-          @if (filtersVisible) {
+          @if (filtersVisible && !isWalletPage) {
             <div class="filter-wrapper">
               <app-market-filters [slug]="$safeNavigationMigration((activeCollection$ | async)?.slug)" />
             </div>
@@ -118,15 +128,15 @@
             <app-market-item-grid
               [observe]="true"
               [marketType]="marketType"
-              [narrow]="showComments"
+              [narrow]="!!showComments"
               [activeSort]="(activeSort$ | async)!"
               [limit]="250"
               [traitFilters]="(activeTraitFilters$ | async)"
               [marketItemData]="marketItemData.data"
-              [slug]="(activeCollection$ | async)?.slug || ''"
-              [defaultBackground]="$safeNavigationMigration((activeCollection$ | async)?.defaultBackground)"
+              [slug]="gridCollection?.slug || ''"
+              [defaultBackground]="gridCollection?.defaultBackground"
               [total]="marketItemData.total"
-              [screenFitCount]="$safeNavigationMigration((activeCollection$ | async)?.supply)"
+              [screenFitCount]="gridCollection?.supply"
               [selectAll]="selectAll"
               [walletAddress]="(walletAddress$ | async)"
               [selectable]="

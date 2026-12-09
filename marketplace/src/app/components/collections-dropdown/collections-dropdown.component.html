@@ -1,10 +1,16 @@
 <div class="curated-wrapper" [class.active]="(dropdownActive$ | async)">
 
-  @let activeCollection = (activeCollection$ | async);
+  @let isWalletPage = (isWalletPage$ | async);
+  @let activeCollection = isWalletPage ? null : (activeCollection$ | async);
 
   <button class="curated-button" (click)="toggleDropdown()">
 
-    @if (activeCollection; as collection) {
+    @if (isWalletPage) {
+      <div class="image-wrapper">
+        <img src="/favicon.ico" alt="" />
+      </div>
+      <span>Mingo Mart</span>
+    } @else if (activeCollection; as collection) {
       @if (collection.image; as image) {
         <div class="image-wrapper" [style.background-color]="imageBackgroundColor(collection.defaultBackground)">
           <img [src]="image" />

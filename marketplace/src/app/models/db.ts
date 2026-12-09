@@ -27,6 +27,18 @@ export interface MarketItem {
   externalListing?: ExternalListing | null;
   isBridged?: boolean;
   isAuctioned?: boolean;
+  /** When the owner last got it (the Owned grids' Recently Received sort) */
+  receivedAt?: string | null;
+  /** What the owner paid for it in wei: their last purchase of it (Owned grids) */
+  cost?: string | null;
+  /** Its last sale price in wei, to anyone */
+  lastSale?: string | null;
+  /** When it last sold (For Sale, Auctions) */
+  lastSoldAt?: string | null;
+  /** When it last changed hands (For Sale, Auctions) */
+  lastTransferredAt?: string | null;
+  /** Its collection's floor in wei (the wallet page's Lowest/Highest Floor sorts) */
+  collectionFloor?: string | null;
 
   attributes?: Attribute[]
   listing?: Listing | null

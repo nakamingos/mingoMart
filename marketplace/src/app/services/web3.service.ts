@@ -1575,6 +1575,20 @@ export class Web3Service {
     return formatEther(wei);
   }
 
+  private resolvedAddresses = new Map<string, Promise<string | null>>();
+
+  /**
+   * An address or ENS name from a URL (the wallet page, ?address=) as a lowercase address, or null
+   * when it's neither or the name doesn't resolve. Names are looked up once per session.
+   */
+  resolveAddress(addressOrEns: string): Promise<string | null> {
+    const key = addressOrEns.toLowerCase();
+    if (!this.resolvedAddresses.has(key)) {
+      this.resolvedAddresses.set(key, this.verifyAddressOrEns(key).then((address) => address?.toLowerCase() ?? null));
+    }
+    return this.resolvedAddresses.get(key)!;
+  }
+
   /**
    * Verifies if a string is a valid Ethereum address or ENS name
    * @param address The address or ENS name to verify

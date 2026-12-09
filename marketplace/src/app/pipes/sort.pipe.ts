@@ -81,6 +81,47 @@ export class SortPipe implements PipeTransform {
       sorted = sorted.sort((a, b) => a.tokenId - b.tokenId);
     }
 
+    if (sort === SortOption.RECENTLY_RECEIVED || sort === SortOption.OLDEST_RECEIVED) {
+      const newestFirst = sort === SortOption.RECENTLY_RECEIVED;
+      sorted = sorted.sort((a, b) => this.dateComparison(a.receivedAt, b.receivedAt, newestFirst));
+    }
+
+    if (sort === SortOption.RECENTLY_CREATED) {
+      sorted = sorted.sort((a, b) => this.dateComparison(a.createdAt, b.createdAt, true));
+    }
+
+    if (sort === SortOption.COST_HIGH || sort === SortOption.COST_LOW) {
+      // Never bought (minted, sent to them): last
+      const isLowToHigh = sort === SortOption.COST_LOW;
+      sorted = sorted.sort((a, b) => this.weiComparison(a.cost, b.cost, isLowToHigh));
+    }
+
+    if (sort === SortOption.LAST_SALE_HIGH || sort === SortOption.LAST_SALE_LOW) {
+      // Never sold: last
+      const isLowToHigh = sort === SortOption.LAST_SALE_LOW;
+      sorted = sorted.sort((a, b) => this.weiComparison(a.lastSale, b.lastSale, isLowToHigh));
+    }
+
+    if (sort === SortOption.OLDEST) {
+      sorted = sorted.sort((a, b) => this.dateComparison(a.createdAt, b.createdAt, false));
+    }
+
+    if (sort === SortOption.RECENTLY_SOLD) {
+      sorted = sorted.sort((a, b) => this.dateComparison(a.lastSoldAt, b.lastSoldAt, true));
+    }
+
+    if (sort === SortOption.RECENTLY_TRANSFERRED) {
+      sorted = sorted.sort((a, b) => this.dateComparison(a.lastTransferredAt, b.lastTransferredAt, true));
+    }
+
+    if (sort === SortOption.FLOOR_LOW || sort === SortOption.FLOOR_HIGH) {
+      const isLowToHigh = sort === SortOption.FLOOR_LOW;
+      // By collection: collections without a floor last, a tie by name, then by token ID
+      sorted = sorted.sort((a, b) =>
+        this.floorComparison(a, b, isLowToHigh) || a.slug.localeCompare(b.slug) || a.tokenId - b.tokenId
+      );
+    }
+
     return sorted;
   }
 
@@ -107,6 +148,35 @@ export class SortPipe implements PipeTransform {
       return this.dateToNumber(a.auction.endTime ?? undefined) - this.dateToNumber(b.auction.endTime ?? undefined);
     }
     return this.priceComparison(a, b, isLowToHigh) || a.tokenId - b.tokenId;
+  };
+
+  /** Compare two dates; missing ones go last */
+  private dateComparison = (a: string | null | undefined, b: string | null | undefined, newestFirst: boolean) => {
+    if (!a && !b) return 0;
+    if (!a) return 1;
+    if (!b) return -1;
+    const diff = this.dateToNumber(a) - this.dateToNumber(b);
+    return newestFirst ? -diff : diff;
+  };
+
+  /** Compare two amounts in wei; missing (and zero) ones go last */
+  private weiComparison = (a: string | null | undefined, b: string | null | undefined, isLowToHigh: boolean) => {
+    const aValue = Number(a || '0');
+    const bValue = Number(b || '0');
+    if (!aValue && !bValue) return 0;
+    if (!aValue) return 1;
+    if (!bValue) return -1;
+    return isLowToHigh ? aValue - bValue : bValue - aValue;
+  };
+
+  /** The wallet page: compare two items by their collections' floors; no floor goes last */
+  private floorComparison = (a: MarketItem, b: MarketItem, isLowToHigh: boolean) => {
+    const aFloor = Number(a.collectionFloor || '0');
+    const bFloor = Number(b.collectionFloor || '0');
+    if (!aFloor && !bFloor) return 0;
+    if (!aFloor) return 1;
+    if (!bFloor) return -1;
+    return isLowToHigh ? aFloor - bFloor : bFloor - aFloor;
   };
 
   /**

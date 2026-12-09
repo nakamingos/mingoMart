@@ -5,7 +5,10 @@ import { ActivatedRoute, Router, RouterModule } from '@angular/router';
 import { Store } from '@ngrx/store';
 import { GlobalState } from '@/models/global-state';
 
-import { firstValueFrom } from 'rxjs';
+import { firstValueFrom, map } from 'rxjs';
+import { getRouterSelectors } from '@ngrx/router-store';
+
+import { Web3Service } from '@/services/web3.service';
 
 import { MarketType } from '@/models/market.state';
 import { normalizeDefaultBackground } from '@/constants/background-color';
@@ -31,6 +34,10 @@ export class CollectionsDropdownComponent {
   collections$ = this.store.select(dataStateSelectors.selectCollections);
   activeCollection$ = this.store.select(dataStateSelectors.selectActiveCollection);
   dropdownActive$ = this.store.select(appStateSelectors.selectCollectionsMenuActive);
+  /** The wallet page (/<address or ENS>) has every collection: the button says Mingo Mart */
+  isWalletPage$ = this.store.select(getRouterSelectors().selectRouteData).pipe(
+    map((data) => data?.['walletPage'] === true),
+  );
 
   imageBackgroundColor(defaultBackground?: string | null): string | null {
     return normalizeDefaultBackground(defaultBackground);
@@ -39,7 +46,8 @@ export class CollectionsDropdownComponent {
   constructor(
     private store: Store<GlobalState>,
     public route: ActivatedRoute,
-    public router: Router
+    public router: Router,
+    private web3Svc: Web3Service,
   ) {}
 
   async toggleDropdown(): Promise<void> {
@@ -58,6 +66,12 @@ export class CollectionsDropdownComponent {
     const currentRoute = this.router.routerState.snapshot;
     const routeParams = currentRoute.root.children[0].params;
     const queryParams = currentRoute.root.queryParams;
+
+    // From the wallet page: the address's items in that collection
+    if (routeParams['address'] && !routeParams['marketType']) {
+      const address = await this.web3Svc.resolveAddress(routeParams['address']);
+      if (address) return this.router.navigate(['/', newSlug, 'market', 'owned'], { queryParams: { address } });
+    }
 
     const marketType = routeParams['marketType'] as MarketType;
     if (marketType) {

@@ -32,6 +32,8 @@ export class MarketSortsComponent {
   activeSort = input.required<SortOption>();
   /** Off for collections without ranks: no rank sorts */
   hasRanks = input<boolean>(true);
+  /** In place of the market type's usual sorts (the wallet page's) */
+  sortOptions = input<SortOption[] | null>(null);
 
   sorts = signal<SortOption[]>([]);
   activeSortOption = signal<SortOption | null>(null);
@@ -45,10 +47,11 @@ export class MarketSortsComponent {
       const marketType = this.marketType();
       const activeSort = this.activeSort();
       const hasRanks = this.hasRanks();
+      const sortOptions = this.sortOptions();
 
       untracked(() => {
         const rankSorts = [SortOption.RANK_LOW, SortOption.RANK_HIGH];
-        this.sorts.set(marketSorts[marketType].filter((sort) => hasRanks || !rankSorts.includes(sort)));
+        this.sorts.set((sortOptions ?? marketSorts[marketType]).filter((sort) => hasRanks || !rankSorts.includes(sort)));
         this.activeSortOption.set(activeSort || null);
       });
     });
