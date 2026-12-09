@@ -1413,7 +1413,8 @@ export class DataService {
     sortBy?: SortOption,
   ): Observable<MarketState['activeMarketRouteData']> {
 
-    return from(
+    // A failed request (e.g. a statement timeout while the database is cold) is tried twice more
+    return defer(() => from(
       supabase.rpc(`fetch_all_with_pagination${this.suffix}`, {
         p_slug: slug,
         p_from_num: fromNum,
@@ -1421,9 +1422,13 @@ export class DataService {
         p_filters: filters,
         p_sort_by: sortBy,
       })
-    ).pipe(
-      switchMap((res: any) => {
+    )).pipe(
+      map((res: any) => {
         if (res.error) throw res.error;
+        return res;
+      }),
+      retry({ count: 2, delay: 1000 }),
+      switchMap((res: any) => {
         return this.attributesSvc.getAttributes(slug).pipe(
           map((attributes) => {
             const data = res.data;
