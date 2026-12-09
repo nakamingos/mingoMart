@@ -175,13 +175,10 @@ export class DataService {
     if (!address) return of([]);
     address = address.toLowerCase();
 
-    const query = supabase.rpc(
+    const fetch$ = this.fetchAllRows(
       'fetch_ethscriptions_owned_with_listings_and_bids' + this.suffix,
       { address, collection_slug: slug }
-    );
-
-    const fetch$ = from(query).pipe(
-      map((res: any) => res.data),
+    ).pipe(
       map((res: any[]) => res.map((item: any) => this.mapOwnedItem(item, address))),
       switchMap((res: any) => this.attributesSvc.addAttributes(slug, res)),
     ) as Observable<MarketItem[]>;
@@ -206,14 +203,11 @@ export class DataService {
     if (!address) return of([]);
     address = address.toLowerCase();
 
-    const fetch$ = defer(() => from(supabase.rpc(
+    const fetch$ = this.fetchAllRows(
       'fetch_ethscriptions_owned_all_collections' + this.suffix,
       { address }
-    ))).pipe(
-      map((res: any) => {
-        if (res.error) throw res.error;
-        return (res.data as any[]).map((item) => this.mapOwnedItem(item, address));
-      }),
+    ).pipe(
+      map((rows) => rows.map((item) => this.mapOwnedItem(item, address))),
     );
 
     return merge(
@@ -222,6 +216,31 @@ export class DataService {
         debounceTime(1000),
         switchMap(() => fetch$),
       ),
+    );
+  }
+
+  /** The most rows the API returns for one request (supabase/config.toml api.max_rows) */
+  private readonly maxRows = 2000;
+
+  /**
+   * Every row of a set-returning RPC, fetched maxRows at a time, so big wallets aren't cut off.
+   * The function must order its rows. A failed request (e.g. a statement timeout while the
+   * database is cold) is tried twice more before giving up.
+   */
+  private fetchAllRows(fn: string, args: Record<string, unknown>): Observable<any[]> {
+    const fetchPage = (start: number) => defer(() => from(
+      supabase.rpc(fn, args).range(start, start + this.maxRows - 1)
+    )).pipe(
+      map((res: any) => {
+        if (res.error) throw res.error;
+        return (res.data ?? []) as any[];
+      }),
+      retry({ count: 2, delay: 1000 }),
+    );
+
+    return fetchPage(0).pipe(
+      expand((rows, i) => rows.length === this.maxRows ? fetchPage((i + 1) * this.maxRows) : EMPTY),
+      reduce((all, rows) => [...all, ...rows], [] as any[]),
     );
   }
 
