@@ -1177,10 +1177,12 @@ export class DataService {
 
     const apiBaseUrl = 'https://api.ethscriptions.com/v2';
 
-    // Build query params with multiple transaction_hash parameters
+    // One transaction_hash[] per item. Repeating plain transaction_hash returns only one of them,
+    // so every other item looked "not found" and failed the check (bulk actions said they weren't
+    // eligible).
     let params = new HttpParams().set('max_results', '100');
     marketItems.forEach((marketItem: MarketItem) => {
-      params = params.append('transaction_hash', marketItem.hashId);
+      params = params.append('transaction_hash[]', marketItem.hashId);
     });
 
     const fetchPage = (pageKey?: string): Observable<any> => {

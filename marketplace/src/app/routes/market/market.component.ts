@@ -806,12 +806,17 @@ export class MarketComponent {
       [ selected, invalid ] = await this.filterOwnedItems(selected);
     }
 
-    [ selected, invalid ] = await this.filterLockedItems(selected);
+    let locked: MarketItem[];
+    [ selected, locked ] = await this.filterLockedItems(selected);
+    invalid = [...invalid, ...locked];
 
     selected = await this.dataSvc.checkConsensus(Object.values(selected));
 
+    // Items whose owner the Ethscriptions API doesn't agree on are left out of every action, not
+    // just counted as ineligible
     const consensusInvalid = selected.filter((item: MarketItem) => item.consensus === false);
     invalid = [...invalid, ...consensusInvalid];
+    selected = selected.filter((item: MarketItem) => item.consensus !== false);
 
     const inEscrow = selected.filter(
       (item: MarketItem) => item.owner.toLowerCase() === environment.marketAddress.toLowerCase()
