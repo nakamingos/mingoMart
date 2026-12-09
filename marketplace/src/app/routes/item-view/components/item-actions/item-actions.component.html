@@ -99,7 +99,7 @@
         @if (venueEscrow(item.escrowVenue); as escrow) {
           @if (escrow.canDelist && item.externalListing) {
             <button class="sell" (click)="delistOnVenue()">
-              <span>Delist on {{ venueLabel(escrow.venue) }}</span>
+              <span>Delist from {{ venueLabel(escrow.venue) }}</span>
               <ng-container *ngTemplateOutlet="pending; context:{ $implicit: 'delistOnVenue' }" />
             </button>
           }

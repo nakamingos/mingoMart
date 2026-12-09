@@ -133,8 +133,15 @@ export class Web3Service {
       // Both load Coinbase telemetry. Also blocked in vite-plugins/coinbase-exclusion.js.
       enableCoinbase: false,
       enableBaseAccount: false,
+      // Wallets only: no Reown-hosted email/social wallets, swaps or buying crypto. AppKit uses
+      // these only when it can't load the project's settings from dashboard.reown.com, which
+      // override them, so they're switched off there too.
       features: {
-        analytics: false
+        analytics: false,
+        email: false,
+        socials: false,
+        swaps: false,
+        onramp: false,
       }
     });
 
