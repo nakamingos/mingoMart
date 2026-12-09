@@ -97,6 +97,14 @@ section {
   }
 
   &.main {
+    // Your Activity takes the height that's left, so it only scrolls when it doesn't fit
+    display: flex;
+    flex-direction: column;
+
+    > * {
+      flex-shrink: 0;
+    }
+
     .stats-wrapper {
       margin-bottom: 3rem;
 
@@ -343,6 +351,13 @@ section {
     }
 
     .notifications-wrapper {
+      display: flex;
+      flex-direction: column;
+      flex: 1 1 0;
+      // On short screens the menu scrolls instead, keeping some of the list in view
+      min-height: 20rem;
+      padding-bottom: 2rem;
+
       h3 {
         font-family: var(--secondary-font-stack);
         text-transform: uppercase;
@@ -358,7 +373,8 @@ section {
       }
 
       .notifications {
-        max-height: 34rem;
+        flex: 1 1 auto;
+        min-height: 0;
 
         overflow-y: auto;
         @include scrollbars();
