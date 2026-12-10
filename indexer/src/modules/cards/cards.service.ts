@@ -401,7 +401,7 @@ function escapeHtml(text: string): string {
     .replace(/'/g, '&#39;');
 }
 
-/** The X version's files and cached pages end in -x; the default version's have no suffix */
+/** The X versions' files and cached pages end in -x or -xchat; the default version's have no suffix */
 function variantSuffix(variant: CardVariant): string {
-  return variant === 'x' ? '-x' : '';
+  return variant === 'default' ? '' : `-${variant}`;
 }

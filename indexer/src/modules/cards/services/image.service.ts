@@ -14,13 +14,15 @@ const PUBLIC_SUPABASE_URL = 'https://oafirqjkcmgmjononxiy.supabase.co';
 
 /** Where the item card's logo sits (the art keeps clear of it) */
 /**
- * Cards come in two versions (the site's Pages function picks one by the link-preview bot):
+ * Cards come in three versions (the site's Pages function picks one by the link-preview bot):
  * - default: what Discord, Telegram and the rest show, whole
  * - x: for X, which draws the page title over the bottom-left of the image (so the collection and
  *   number there are left out) and in its mobile chat cuts about 50px off each side (so text and
  *   logos keep 80px from the sides; art may still run closer)
+ * - xchat: for X chat (its previews ask as "WhatsApp/2"), which cuts the sides the same way but
+ *   shows the title under the image, so the collection and number stay
  */
-export type CardVariant = 'default' | 'x';
+export type CardVariant = 'default' | 'x' | 'xchat';
 
 interface CardLayout {
   /** Where the Mingo Mart logo starts */
@@ -38,6 +40,7 @@ interface CardLayout {
 const CARD_LAYOUTS: Record<CardVariant, CardLayout> = {
   default: { logoX: 35, labelX: 34, numberX: 30, rightEdge: 60, showNumber: true },
   x: { logoX: 80, labelX: 80, numberX: 76, rightEdge: 80, showNumber: false },
+  xchat: { logoX: 80, labelX: 80, numberX: 76, rightEdge: 80, showNumber: true },
 };
 
 const CARD_LOGO_WIDTH = 296;

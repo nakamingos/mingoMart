@@ -4,8 +4,8 @@ import { Response } from 'express';
 import { CardsService } from './cards.service';
 import { CardVariant } from './services/image.service';
 
-/** ?for=x: the X version of the card (the site's Pages function asks for it for X's bot) */
-const variantFor = (value?: string): CardVariant => (value === 'x' ? 'x' : 'default');
+/** ?for=x or ?for=xchat: X's or X chat's version of the card (the site's Pages function asks for them) */
+const variantFor = (value?: string): CardVariant => (value === 'x' || value === 'xchat' ? value : 'default');
 
 @Controller('cards')
 export class CardsController {

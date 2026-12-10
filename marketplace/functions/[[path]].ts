@@ -6,9 +6,12 @@
  * public/_routes.json keeps static files (anything with an extension) away from this function, so
  * only page loads count toward the daily Functions limit.
  *
- * X's bot gets X's own version of the card (?for=x; see the relay's ImageService).
+ * X's bot gets X's own version of the card (?for=x; see the relay's ImageService), and X chat,
+ * whose previews ask as exactly "WhatsApp/2" (WhatsApp itself sends its full version), gets
+ * ?for=xchat.
  *
- * Add ?og-preview to a page's URL to see what the bots get, or ?og-preview=x for X's version.
+ * Add ?og-preview to a page's URL to see what the bots get, ?og-preview=x for X's version or
+ * ?og-preview=xchat for X chat's.
  */
 
 interface Context {
@@ -61,10 +64,13 @@ export const onRequest = async ({ request, env, next }: Context): Promise<Respon
 
   const cardPath = cardPathFor(url.pathname);
   if (!cardPath) return next();
-  const forX = userAgent.includes('twitterbot') || url.searchParams.get('og-preview') === 'x';
+  const preview = url.searchParams.get('og-preview');
+  const variant = userAgent.includes('twitterbot') || preview === 'x' ? 'x'
+    : userAgent.trim() === 'whatsapp/2' || preview === 'xchat' ? 'xchat'
+    : null;
 
   try {
-    const response = await fetch(`${env.RELAY_URL || RELAY_URL}${cardPath}${forX ? '?for=x' : ''}`, {
+    const response = await fetch(`${env.RELAY_URL || RELAY_URL}${cardPath}${variant ? `?for=${variant}` : ''}`, {
       headers: { 'user-agent': 'MingoMart-LinkPreview/1.0' },
       signal: AbortSignal.timeout(RELAY_TIMEOUT_MS),
       cf: { cacheTtl: 300, cacheEverything: true },
