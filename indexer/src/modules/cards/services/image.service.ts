@@ -1,6 +1,6 @@
 import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 
-import { createCanvas, Image, loadImage, registerFont } from 'canvas';
+import { Canvas, createCanvas, Image, loadImage, registerFont } from 'canvas';
 import type { CanvasRenderingContext2D } from 'canvas';
 
 import { Collection, Ethscription } from '@/modules/storage/models/db';
@@ -45,6 +45,9 @@ const CARD_LOGO_WIDTH = 296;
 /** The collection card's preview items: square, standing on the bottom bar */
 const COLLECTION_PREVIEW_SIZE = 340;
 
+/** A banner narrower or shorter than this (px) is a placeholder (Darknezz's is one pixel): the card shows the site's poster */
+const TINY_BANNER = 8;
+
 const CARD_WIDTH = 1200;
 const CARD_HEIGHT = 630;
 const BOTTOM_BAR_HEIGHT = 200;
@@ -72,6 +75,97 @@ async function loadArt(content: Buffer): Promise<Image | null> {
       return null;
     }
   }
+}
+
+/** An image's frames (one for a still image), each as a canvas, and how long each shows (ms) */
+interface Frames {
+  frames: Canvas[];
+  delays: number[];
+  width: number;
+  height: number;
+}
+
+/** Frames of a PNG, GIF, WebP, ... Null if sharp can't read it. */
+async function loadFrames(content: Buffer | null): Promise<Frames | null> {
+  if (!content) return null;
+  try {
+    const image = sharp(content, { animated: true, limitInputPixels: 50_000_000 });
+    const meta = await image.metadata();
+    const { data, info } = await image.ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+    const count = meta.pages ?? 1;
+    const width = info.width;
+    const height = count > 1 ? (meta.pageHeight ?? info.height / count) : info.height;
+    const frames = Array.from({ length: count }, (_, i) => {
+      const canvas = createCanvas(width, height);
+      const ctx = canvas.getContext('2d');
+      const pixels = new Uint8ClampedArray(data.buffer, data.byteOffset + i * width * height * 4, width * height * 4);
+      const frame = ctx.createImageData(width, height);
+      frame.data.set(pixels);
+      ctx.putImageData(frame, 0, 0);
+      return canvas;
+    });
+    // Browsers show very short GIF delays (under 20 ms) as 100 ms
+    const delays = frames.map((_, i) => {
+      const delay = meta.delay?.[i] ?? 100;
+      return delay < 20 ? 100 : delay;
+    });
+    return { frames, delays, width, height };
+  } catch {
+    return null;
+  }
+}
+
+/** An image's content from a data URI or a URL */
+async function imageSource(src: string): Promise<Buffer | null> {
+  try {
+    if (src.startsWith('data:')) return Buffer.from(src.split(',')[1], 'base64');
+    const response = await fetch(src);
+    return response.ok ? Buffer.from(await response.arrayBuffer()) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Longest a card animation runs before it loops */
+const MAX_ANIMATION_MS = 20_000;
+
+/**
+ * An animated card's frames: the lead image's frames, repeated until the other animations have
+ * each played through at least once (if that fits in MAX_ANIMATION_MS). An image whose loop
+ * doesn't fit evenly holds its last frame until the card loops.
+ */
+function animationSteps(lead: number[], others: number[][]): { at: number; delay: number; leadFrame: number; total: number }[] {
+  const sum = (delays: number[]) => delays.reduce((a, b) => a + b, 0);
+  const leadLoop = sum(lead);
+  const longest = Math.max(leadLoop, ...others.map(sum));
+  let loops = Math.ceil(longest / leadLoop);
+  if (loops * leadLoop > MAX_ANIMATION_MS) loops = Math.max(1, Math.floor(MAX_ANIMATION_MS / leadLoop));
+  const total = loops * leadLoop;
+  const steps: { at: number; delay: number; leadFrame: number; total: number }[] = [];
+  let at = 0;
+  for (let loop = 0; loop < loops; loop++) {
+    lead.forEach((delay, leadFrame) => {
+      steps.push({ at, delay, leadFrame, total });
+      at += delay;
+    });
+  }
+  return steps;
+}
+
+/**
+ * Which frame an animation is on at a time (ms), holding its last frame after its last full loop
+ * (one longer than the whole card is cut off instead)
+ */
+function frameAt(delays: number[], at: number, total: number): number {
+  const loop = delays.reduce((a, b) => a + b, 0);
+  const fullLoops = Math.floor(total / loop) * loop;
+  if (fullLoops > 0 && at >= fullLoops) return delays.length - 1;
+  let rest = at % loop;
+  for (let i = 0; i < delays.length; i++) {
+    if (rest < delays[i]) return i;
+    rest -= delays[i];
+  }
+  return delays.length - 1;
 }
 
 /** A short name for a content type: PNG, GIF, SVG, JPG, TEXT, JSON, HTML, ... */
@@ -138,7 +232,7 @@ function drawCardText(ctx: CanvasRenderingContext2D, text: string, x: number, y:
  */
 function drawFitted(
   ctx: CanvasRenderingContext2D,
-  img: Image,
+  img: Image | Canvas,
   x: number,
   y: number,
   width: number,
@@ -396,152 +490,162 @@ export class ImageService implements OnModuleInit {
     return this.encodeCard(canvas.toBuffer('image/png'));
   }
 
+  /**
+   * The share card for a collection: its banner (or a few of its items) standing on the bottom bar,
+   * the Mingo Mart logo above, and the collection's icon, name and link in the bar. When the banner
+   * or icon is animated, the card is an animated GIF (X's version too).
+   * @param banner The banner's content (the collection's posterHashId), or null to show items
+   */
   async generateCollectionSocialImage(
     collection: Collection,
     previewItems: Ethscription[] = [],
     variant: CardVariant = 'default',
-  ): Promise<Buffer> {
+    banner: Buffer | null = null,
+  ): Promise<{ buffer: Buffer; extension: 'png' | 'gif' }> {
     const layout = CARD_LAYOUTS[variant];
-    const canvasWidth = 1200;
-    const canvasHeight = 630;
-
-    console.log(collection);
-
-    const colors = {
-      base: '#FF008C',
-      green: '#00FF73',
-      blue: '#00FFC9',
-    };
-
-    const canvas = createCanvas(canvasWidth, canvasHeight);
-    const ctx = canvas.getContext('2d');
-    ctx.imageSmoothingEnabled = false;
-
-    ctx.fillStyle = colors.base;
-    ctx.fillRect(0, 0, canvasWidth, canvasHeight);
-
-    const bottomBarHeight = 140;
-    const bottomBarPos = canvasHeight - bottomBarHeight;
-
-    const topBarHeight = 20;
-    ctx.fillStyle = colors.green;
-    ctx.fillRect(0, 0, canvasWidth, topBarHeight);
-
-    ctx.fillStyle = colors.green;
-    ctx.fillRect(0, bottomBarPos, canvasWidth, bottomBarHeight);
-
-    const logoSize = 80;
-    const logoY = bottomBarPos + (bottomBarHeight - logoSize) / 2;
-    const nameText = cardText(collection.name);
-    const urlText = cardText(`${siteHost()}/${collection.slug}`);
-
-    // The collection's icon, name and link, left-aligned as a block: at the left, or for X at the
-    // right (X draws the title over the bottom-left)
-    ctx.font = '400 48px Pizzascript';
-    const nameWidth = ctx.measureText(nameText).width;
-    ctx.font = '400 39px Pizzascript';
-    const textWidth = Math.max(nameWidth, ctx.measureText(urlText).width);
-    const blockWidth = (collection.image ? logoSize + 15 : 0) + textWidth;
-    const logoX = layout.showNumber ? layout.labelX : Math.round(canvasWidth - layout.rightEdge - blockWidth);
-
-    if (collection.image) {
-      const logoBackgroundColor = `#${collection.defaultBackground ?? 'FF03B4'}`;
-      ctx.fillStyle = logoBackgroundColor;
-      ctx.fillRect(logoX, logoY, logoSize, logoSize);
-
+    const bannerFrames = banner ? await loadFrames(banner) : null;
+    // A placeholder banner (Darknezz's is one pixel): the site's poster fills the card above the bar
+    const placeholder = !!bannerFrames && (bannerFrames.width < TINY_BANNER || bannerFrames.height < TINY_BANNER);
+    const hasBanner = !!bannerFrames && !placeholder;
+    let poster: Image | null = null;
+    if (placeholder) {
       try {
-        const collectionImage = new Image();
-        await new Promise<void>((resolve, reject) => {
-          collectionImage.onload = () => {
-            drawFitted(ctx, collectionImage, logoX, logoY, logoSize, logoSize, 'center');
-            resolve();
-          };
-          collectionImage.onerror = () => {
-            Logger.error('Failed to load collection image');
-            resolve();
-          };
-          if (collection.image.startsWith('data:')) {
-            const base64Data = collection.image.split(',')[1];
-            collectionImage.src = Buffer.from(base64Data, 'base64');
-          } else {
-            collectionImage.src = collection.image;
-          }
-        });
+        poster = await loadImage(await readFile(path.join(__dirname, '../../../_static/poster.png')));
       } catch (err) {
-        Logger.error('Failed to load collection image:', err);
+        Logger.error('Failed to load poster:', err);
       }
     }
+    const iconFrames = collection.image ? await loadFrames(await imageSource(collection.image)) : null;
+    const previews = hasBanner || poster ? [] : await this.loadPreviews(collection, previewItems.slice(0, 4));
 
-    ctx.fillStyle = colors.base;
-    ctx.font = '400 48px Pizzascript';
-    const collectionNameX = collection.image ? logoX + logoSize + 15 : logoX;
-    ctx.fillText(nameText, collectionNameX, bottomBarPos + 65);
-
-    ctx.fillStyle = colors.base;
-    ctx.font = '400 39px Pizzascript';
-    ctx.fillText(urlText, collectionNameX, bottomBarPos + 105);
-
-    const baseImageUrl = `${PUBLIC_SUPABASE_URL}/storage/v1/object/public/static/images`;
-
-    if (previewItems.length > 0) {
-      const gridSize = Math.min(4, previewItems.length);
-      const itemSize = COLLECTION_PREVIEW_SIZE;
-      const spacing = 0;
-      const totalWidth = (itemSize * gridSize) + (spacing * (gridSize - 1));
-      const startX = canvasWidth / 2 - totalWidth / 2;
-      const startY = bottomBarPos - itemSize;
-
-      for (let i = 0; i < gridSize; i++) {
-        const item = previewItems[i];
-        const x = startX + (i * (itemSize + spacing));
-
-        try {
-          const response = await fetch(`${baseImageUrl}/${item.sha}${collection.hasTransparents ? '_transparent' : ''}`);
-          if (response.ok) {
-            const imageBuffer = await response.arrayBuffer();
-            const img = new Image();
-            await new Promise<void>((resolve, reject) => {
-              img.onload = () => {
-                drawFitted(ctx, img, x, startY, itemSize, itemSize, 'bottom');
-                resolve();
-              };
-              img.onerror = reject;
-              img.src = Buffer.from(imageBuffer);
-            }).catch(() => {
-              ctx.fillStyle = 'rgba(0,0,0,0.2)';
-              ctx.fillRect(x, startY, itemSize, itemSize);
-            });
-          }
-        } catch (err) {
-          ctx.fillStyle = 'rgba(0,0,0,0.2)';
-          ctx.fillRect(x, startY, itemSize, itemSize);
-        }
-      }
-    }
-
+    let logo: Image | null = null;
     try {
-      const logo = new Image();
-      const logoSrc = path.join(__dirname, '../../../_static/mmlogo.png');
-      await new Promise<void>(async (resolve, reject) => {
-        logo.onload = () => {
-          // At its own proportions, centred in the pink band above the previews
-          const bandTop = topBarHeight;
-          const bandBottom = previewItems.length > 0 ? bottomBarPos - COLLECTION_PREVIEW_SIZE : bottomBarPos;
-          const height = 80;
-          const width = Math.round(height * logo.width / logo.height);
-          ctx.drawImage(logo, layout.logoX, Math.round(bandTop + (bandBottom - bandTop - height) / 2), width, height);
-          resolve();
-        };
-        logo.onerror = reject;
-        logo.src = Buffer.from(await readFile(logoSrc));
-      }).catch(() => {
-        Logger.error('Failed to load logo');
-      });
+      logo = await loadImage(await readFile(path.join(__dirname, '../../../_static/mmlogo.png')));
     } catch (err) {
       Logger.error('Failed to load logo:', err);
     }
 
-    return this.encodeCard(canvas.toBuffer('image/png'));
+    const draw = (ctx: CanvasRenderingContext2D, icon: Canvas | null, bannerImage: Canvas | null) => {
+      ctx.imageSmoothingEnabled = false;
+      ctx.fillStyle = CARD_COLORS.base;
+      ctx.fillRect(0, 0, CARD_WIDTH, CARD_HEIGHT);
+
+      const bottomBarHeight = 140;
+      const bottomBarPos = CARD_HEIGHT - bottomBarHeight;
+      const topBarHeight = 20;
+      ctx.fillStyle = CARD_COLORS.green;
+      ctx.fillRect(0, 0, CARD_WIDTH, topBarHeight);
+      ctx.fillRect(0, bottomBarPos, CARD_WIDTH, bottomBarHeight);
+
+      const logoSize = 80;
+      const logoY = bottomBarPos + (bottomBarHeight - logoSize) / 2;
+      const nameText = cardText(collection.name);
+      const urlText = cardText(`${siteHost()}/${collection.slug}`);
+
+      // The collection's icon, name and link at the bottom left
+      const iconX = layout.labelX;
+
+      if (icon) {
+        // Stored with or without its #
+        ctx.fillStyle = `#${(collection.defaultBackground ?? 'FF03B4').replace(/^#/, '')}`;
+        ctx.fillRect(iconX, logoY, logoSize, logoSize);
+        drawFitted(ctx, icon, iconX, logoY, logoSize, logoSize, 'center');
+      }
+
+      const textX = icon ? iconX + logoSize + 15 : iconX;
+      ctx.fillStyle = CARD_COLORS.base;
+      ctx.font = '400 48px Pizzascript';
+      ctx.fillText(nameText, textX, bottomBarPos + 65);
+      ctx.font = '400 39px Pizzascript';
+      ctx.fillText(urlText, textX, bottomBarPos + 105);
+
+      const rowTop = bottomBarPos - COLLECTION_PREVIEW_SIZE;
+      if (bannerImage) {
+        // As large as fits in the preview row, the default card's logo distance from the sides (the
+        // same on X, where a wide one may lose a little at the edges)
+        const scale = Math.min((CARD_WIDTH - 2 * CARD_LAYOUTS.default.logoX) / bannerImage.width, COLLECTION_PREVIEW_SIZE / bannerImage.height);
+        const width = Math.round(bannerImage.width * scale);
+        const height = Math.round(bannerImage.height * scale);
+        // Big banners are photos or detailed art: smooth them when shrinking
+        ctx.imageSmoothingEnabled = scale < 1;
+        ctx.drawImage(bannerImage, Math.round((CARD_WIDTH - width) / 2), bottomBarPos - height, width, height);
+        ctx.imageSmoothingEnabled = false;
+      } else if (previews.length > 0) {
+        const startX = CARD_WIDTH / 2 - (COLLECTION_PREVIEW_SIZE * previews.length) / 2;
+        previews.forEach((img, i) => {
+          const x = startX + i * COLLECTION_PREVIEW_SIZE;
+          if (img) {
+            drawFitted(ctx, img, x, rowTop, COLLECTION_PREVIEW_SIZE, COLLECTION_PREVIEW_SIZE, 'bottom');
+          } else {
+            ctx.fillStyle = 'rgba(0,0,0,0.2)';
+            ctx.fillRect(x, rowTop, COLLECTION_PREVIEW_SIZE, COLLECTION_PREVIEW_SIZE);
+          }
+        });
+      }
+
+      if (poster) {
+        // Covering everything between the top bar and the bottom bar (its logo is the card's logo)
+        const scale = Math.max(CARD_WIDTH / poster.width, (bottomBarPos - topBarHeight) / poster.height);
+        const width = Math.round(poster.width * scale);
+        const height = Math.round(poster.height * scale);
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(0, topBarHeight, CARD_WIDTH, bottomBarPos - topBarHeight);
+        ctx.clip();
+        ctx.imageSmoothingEnabled = true;
+        ctx.drawImage(poster, Math.round((CARD_WIDTH - width) / 2), Math.round(topBarHeight + (bottomBarPos - topBarHeight - height) / 2), width, height);
+        ctx.restore();
+        ctx.imageSmoothingEnabled = false;
+      } else if (logo) {
+        // At its own proportions, centred in the pink band above the banner or previews
+        const bandBottom = bannerImage || previews.length > 0 ? rowTop : bottomBarPos;
+        const height = 80;
+        const width = Math.round(height * logo.width / logo.height);
+        ctx.drawImage(logo, layout.logoX, Math.round(topBarHeight + (bandBottom - topBarHeight - height) / 2), width, height);
+      }
+    };
+
+    const bannerAnim = hasBanner ? bannerFrames : null;
+    const animated = (bannerAnim?.frames.length ?? 1) > 1 || (iconFrames?.frames.length ?? 1) > 1;
+    if (!animated) {
+      const canvas = createCanvas(CARD_WIDTH, CARD_HEIGHT);
+      draw(canvas.getContext('2d'), iconFrames?.frames[0] ?? null, bannerAnim?.frames[0] ?? null);
+      // The poster's grain takes the optimizer seconds for a few percent, so it's skipped there
+      const png = canvas.toBuffer('image/png');
+      return { buffer: poster ? png : await this.encodeCard(png), extension: 'png' };
+    }
+
+    // The banner sets the pace when both move; the icon shows whatever frame it's on
+    const lead = bannerAnim && bannerAnim.frames.length > 1 ? bannerAnim : iconFrames;
+    const others = [bannerAnim, iconFrames].filter((f) => f && f !== lead && f.frames.length > 1);
+    const steps = animationSteps(lead.delays, others.map((f) => f.delays));
+
+    const canvas = createCanvas(CARD_WIDTH, CARD_HEIGHT);
+    const ctx = canvas.getContext('2d');
+    const frames: Buffer[] = [];
+    for (const step of steps) {
+      const at = (f: Frames | null) => !f ? null : f === lead ? f.frames[step.leadFrame] : f.frames[frameAt(f.delays, step.at, step.total)];
+      draw(ctx, at(iconFrames), at(bannerAnim));
+      frames.push(Buffer.from(ctx.getImageData(0, 0, CARD_WIDTH, CARD_HEIGHT).data));
+    }
+    const buffer = await sharp(Buffer.concat(frames), {
+      raw: { width: CARD_WIDTH, height: CARD_HEIGHT * frames.length, channels: 4, pageHeight: CARD_HEIGHT },
+    }).gif({ delay: steps.map((s) => s.delay), loop: 0, dither: 0, effort: 7, interFrameMaxError: 0 }).toBuffer();
+    return { buffer, extension: 'gif' };
+  }
+
+  /** The collection's preview items' images (null where one couldn't be loaded) */
+  private async loadPreviews(collection: Collection, items: Ethscription[]): Promise<(Image | null)[]> {
+    const baseImageUrl = `${PUBLIC_SUPABASE_URL}/storage/v1/object/public/static/images`;
+    return Promise.all(items.map(async (item) => {
+      try {
+        const response = await fetch(`${baseImageUrl}/${item.sha}${collection.hasTransparents ? '_transparent' : ''}`);
+        if (!response.ok) return null;
+        return await loadArt(Buffer.from(await response.arrayBuffer()));
+      } catch {
+        return null;
+      }
+    }));
   }
 
   /**

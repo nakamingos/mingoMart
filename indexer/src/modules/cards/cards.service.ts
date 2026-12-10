@@ -21,7 +21,12 @@ const STORED_CHECK_TIMEOUT_MS = 2000;
  * Card images made before this are out of date and made again before use. Move it forward after
  * changing how cards look (ImageService).
  */
-const CARD_DESIGN_SINCE = Date.parse('2026-12-07T09:57:00Z');
+const CARD_DESIGN_SINCE = Date.parse('2026-12-10T01:30:00Z');
+
+/** How long fetching a collection's banner from the ethscriptions APIs gets */
+const BANNER_TIMEOUT_MS = 10_000;
+
+type CardImage = { buffer: Buffer; extension: string };
 
 interface Cached {
   value: string;
@@ -56,6 +61,8 @@ export class CardsService {
   private pages = new Map<string, Cached>();
   private images = new Map<string, Cached>();
   private imagesInProgress = new Map<string, Promise<string>>();
+  /** Collection banners' content by hashId (ethscriptions never change) */
+  private banners = new Map<string, Buffer>();
 
   constructor(
     private readonly imgSvc: ImageService,
@@ -154,12 +161,14 @@ export class CardsService {
       const collection = await this.storageSvc.getCollectionBySlug(slug);
       if (!collection?.active) return this.generateFallbackHtml('collection', { slug });
 
-      const imageUrl = await this.cardImageUrl(`${key}.png`, async () => {
-        // The card shows a few of the collection's items
+      // An animated banner or icon makes the default card a GIF
+      const imageUrl = await this.storedCardImageUrl(key, ['png', 'gif'], async () => {
+        // The card shows the collection's banner, or a few of its items
+        const banner = await this.bannerContent(collection.posterHashId);
         const collections = await this.storageSvc.fetchCollectionsWithPreviews();
         const withPreviews = collections.find((c) => c.ethscription.slug === slug)?.ethscription;
         if (!withPreviews) throw new Error(`No previews for ${slug}`);
-        return this.imgSvc.generateCollectionSocialImage(withPreviews, withPreviews.previews, variant);
+        return this.imgSvc.generateCollectionSocialImage(withPreviews, withPreviews.previews, variant, banner);
       });
 
       const html = this.generateSocialHtml({
@@ -198,43 +207,64 @@ export class CardsService {
     }
   }
 
+  /** A PNG card image's URL (see storedCardImageUrl) */
+  private cardImageUrl(filename: string, build: () => Promise<Buffer>): Promise<string> {
+    return this.storedCardImageUrl(filename.replace(/\.png$/, ''), ['png'], async () => ({ buffer: await build(), extension: 'png' }));
+  }
+
   /**
-   * The public URL of a card image in storage (static/cards/<filename>), tagged with when it was
-   * made so link-preview sites fetch it again after it changes. Made within the last hour: used as
-   * is. Made before: used right away, and made again in the background. Never made, or made before
-   * the current design: made now (the site's poster if that fails).
+   * The public URL of a card image in storage (static/cards/<name>.<extension>, whichever of the
+   * extensions was made last), tagged with when it was made so link-preview sites fetch it again
+   * after it changes. Made within the last hour: used as is. Made before: used right away, and made
+   * again in the background. Never made, or made before the current design: made now (the site's
+   * poster if that fails).
    */
-  private async cardImageUrl(filename: string, build: () => Promise<Buffer>): Promise<string> {
-    const cached = this.fromCache(this.images, filename);
+  private async storedCardImageUrl(name: string, extensions: string[], build: () => Promise<CardImage>): Promise<string> {
+    const cached = this.fromCache(this.images, name);
     if (cached) return cached;
 
-    const url = this.getPublicStorageUrl(`static/cards/${filename}`);
-    const making = this.makeCardImage(filename, url, build);
-    const storedAt = await this.storedAt(url);
-    if (storedAt !== null && storedAt >= CARD_DESIGN_SINCE) return `${url}?v=${storedAt}`;
+    const making = this.makeCardImage(name, build);
+    const stored = await Promise.all(extensions.map(async (extension) => {
+      const url = this.getPublicStorageUrl(`static/cards/${name}.${extension}`);
+      return { url, storedAt: await this.storedAt(url) };
+    }));
+    const newest = stored.filter((s) => s.storedAt !== null).sort((a, b) => b.storedAt - a.storedAt)[0];
+    if (newest && newest.storedAt >= CARD_DESIGN_SINCE) return `${newest.url}?v=${newest.storedAt}`;
     return making;
   }
 
-  /** Makes and uploads a card image, once at a time per file */
-  private makeCardImage(filename: string, url: string, build: () => Promise<Buffer>): Promise<string> {
-    let making = this.imagesInProgress.get(filename);
+  /** Makes and uploads a card image, once at a time per card */
+  private makeCardImage(name: string, build: () => Promise<CardImage>): Promise<string> {
+    let making = this.imagesInProgress.get(name);
     if (making) return making;
 
     making = (async () => {
       try {
-        await this.storageSvc.uploadCardImage(await build(), filename, 'png');
-        const versioned = `${url}?v=${Date.now()}`;
-        this.toCache(this.images, filename, versioned);
+        const image = await build();
+        await this.storageSvc.uploadCardImage(image.buffer, `${name}.${image.extension}`, image.extension);
+        const versioned = `${this.getPublicStorageUrl(`static/cards/${name}.${image.extension}`)}?v=${Date.now()}`;
+        this.toCache(this.images, name, versioned);
         return versioned;
       } catch (error) {
-        console.error(`Failed to make card image ${filename}:`, error);
+        console.error(`Failed to make card image ${name}:`, error);
         return `${siteUrl()}/poster.png`;
       } finally {
-        this.imagesInProgress.delete(filename);
+        this.imagesInProgress.delete(name);
       }
     })();
-    this.imagesInProgress.set(filename, making);
+    this.imagesInProgress.set(name, making);
     return making;
+  }
+
+  /** A collection banner's content (its posterHashId), or null if it has none or none could be fetched */
+  private async bannerContent(hashId: string | null | undefined): Promise<Buffer | null> {
+    if (!hashId) return null;
+    const known = this.banners.get(hashId);
+    if (known) return known;
+    const item = await this.dataSvc.getEthscriptionByHashId(hashId, { timeoutMs: BANNER_TIMEOUT_MS });
+    const content = item ? ethscriptionContent(item) : null;
+    if (content) this.banners.set(hashId, content);
+    return content;
   }
 
   /** When the card image in storage was made (ms), or null if there isn't one */

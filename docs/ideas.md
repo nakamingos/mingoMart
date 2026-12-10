@@ -87,3 +87,18 @@ volume (all time, 30 days, 24 hours), number of sales, and top sales.
 - Time `get_total_volume` on prod first: it adds up over the events table, and the free plan's
   cold cache and 3s anon timeout made Recent Activity slow before (see `fetch_events`).
 - Floor price, listed count and owner count would need new queries.
+
+## Clean up the poster's grain
+
+`marketplace/public/poster.png` (the site's link preview image, 1774×887) has a faint noise texture
+over its pink background that isn't meant to be there. Because of it the file is 1.2 MB, and the
+indexer's PNG optimizer takes about 7 seconds on any card that contains it, for an 8% saving.
+
+**Already in the code:**
+- A copy at `indexer/src/_static/poster.png` fills the collection card above the bar when a
+  collection's banner is a placeholder (Darknezz's is one pixel). Those cards skip the optimizer, so
+  they come out around 430 KB.
+
+**Things to handle:**
+- Replace both copies with a clean, flat version, then optimize poster cards again in
+  `ImageService.generateCollectionSocialImage`.
