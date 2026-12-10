@@ -5,14 +5,17 @@ import { StorageService } from '@/modules/storage/storage.service';
 
 import { applyRanksToFile, RarityCollection, rarityFingerprint, resolveRanks } from './collection-ranks';
 
-/** How often to check for collections whose ranks need working out again */
-const CHECK_EVERY_MS = 60 * 60 * 1000;
+/**
+ * How often to check for collections whose ranks need working out again. The check reads every
+ * collection's traits, and they rarely change (the check after each start catches deploys).
+ */
+const CHECK_EVERY_MS = 24 * 60 * 60 * 1000;
 const FIRST_CHECK_AFTER_MS = 60 * 1000;
 
 /**
  * Keeps each collection's item ranks up to date (collections."rarity": metadata, OpenRarity, or
  * none). Ranks go to attributes."rank", which the grids sort by, and to the site's attributes file
- * as each item's "Rank". Shortly after start and every hour it compares a fingerprint of each
+ * as each item's "Rank". Shortly after start and once a day it compares a fingerprint of each
  * collection's traits and settings with the last one, and only works out ranks again when it
  * changed: a new or edited collection, a changed setting, or a replaced attributes file.
  *
