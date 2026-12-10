@@ -1,0 +1,7 @@
+# Reflectionbot crawled every item, trait and wallet page around the clock (Dec 2026); each page
+# it renders runs a dozen database queries. Link-preview bots (X, Discord, ...) stay allowed.
+User-agent: Reflectionbot
+Disallow: /
+
+User-agent: *
+Allow: /
