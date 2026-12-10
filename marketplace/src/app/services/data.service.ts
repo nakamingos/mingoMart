@@ -183,19 +183,14 @@ export class DataService {
       switchMap((res: any) => this.attributesSvc.addAttributes(slug, res)),
     ) as Observable<MarketItem[]>;
 
-    return merge(
-      fetch$,
-      this.watchEthscriptionsBySlug(slug).pipe(
-        switchMap(() => fetch$)
-      )
-    );
+    return this.refetchOnOwnedChanges(fetch$, address, [slug]);
   }
 
   /**
    * Fetches market items owned by an address in every active collection (the wallet page), with
    * when the address got each one (receivedAt). Each collection's items are the same as its Owned
-   * grid's; attributes aren't loaded. Refetches when an item in one of `slugs` changes, as an Owned
-   * grid does for its collection.
+   * grid's; attributes aren't loaded. Refetches when an item in one of `slugs` moves to or from the
+   * address, or one it shows changes, as an Owned grid does for its collection.
    * @param address Owner address
    * @param slugs The active collections
    */
@@ -210,11 +205,31 @@ export class DataService {
       map((rows) => rows.map((item) => this.mapOwnedItem(item, address))),
     );
 
+    return this.refetchOnOwnedChanges(fetch$, address, slugs);
+  }
+
+  /**
+   * An owned-items fetch, then again whenever an item in the collections changes that's this
+   * address's business: it moved to or from the address, or the address's items include it (an
+   * escrowed listing that sold moves from the market to the buyer). Other items' changes are
+   * ignored: a big wallet's refetch is heavy, and the database is small.
+   */
+  private refetchOnOwnedChanges(fetch$: Observable<MarketItem[]>, address: string, slugs: string[]): Observable<MarketItem[]> {
+    let shown = new Set<string>();
+    const fetchAndRemember$ = fetch$.pipe(
+      tap((items) => shown = new Set(items.map((item) => item.hashId?.toLowerCase()))),
+    );
+    const concerns = (row: any) =>
+      row?.owner?.toLowerCase() === address
+      || row?.prevOwner?.toLowerCase() === address
+      || shown.has(row?.hashId?.toLowerCase());
+
     return merge(
-      fetch$,
-      merge(...slugs.map((slug) => this.watchEthscriptionsBySlug(slug))).pipe(
-        debounceTime(1000),
-        switchMap(() => fetch$),
+      fetchAndRemember$,
+      merge(...slugs.map((slug) => this.ethscriptionRowChanges(slug))).pipe(
+        filter(concerns),
+        debounceTime(3000),
+        switchMap(() => fetchAndRemember$),
       ),
     );
   }
@@ -358,10 +373,21 @@ export class DataService {
    * Watches for changes to ethscriptions by slug
    * @param slug Collection slug
    */
-  private ethscriptionChannels = new Map<string, Observable<void>>();
-  private watchEthscriptionsBySlug(slug: string) {
+  private watchEthscriptionsBySlug(slug: string): Observable<void> {
+    return this.ethscriptionRowChanges(slug).pipe(
+      debounceTime(3000),
+      map(() => undefined),
+    );
+  }
+
+  /**
+   * Each change to an ethscription in a collection, as its new row (for a deletion, what's known of
+   * the old one). One realtime channel per collection, shared.
+   */
+  private ethscriptionChannels = new Map<string, Observable<any>>();
+  private ethscriptionRowChanges(slug: string): Observable<any> {
     if (!this.ethscriptionChannels.has(slug)) {
-      const channel$ = new Observable<void>((subscriber) => {
+      const channel$ = new Observable<any>((subscriber) => {
         const channel = this.openChannel(`ethscriptions_changes__${slug}`)
           .on(
             'postgres_changes',
@@ -372,8 +398,8 @@ export class DataService {
               filter: `slug=eq.${slug}`
             },
             (payload: any) => {
-              // console.log('watchEthscriptionsBySlug', payload);
-              subscriber.next();
+              const row = payload.new && Object.keys(payload.new).length ? payload.new : payload.old;
+              subscriber.next(row ?? {});
             }
           )
           .subscribe();
@@ -383,7 +409,6 @@ export class DataService {
           this.ethscriptionChannels.delete(slug);
         };
       }).pipe(
-        debounceTime(3000),
         share()
       );
       this.ethscriptionChannels.set(slug, channel$);
