@@ -54,11 +54,25 @@ const HASH_ID = /^0x[0-9a-fA-F]{64}$/;
 const SLUG = /^[a-z0-9][a-z0-9-]*$/;
 const NOT_COLLECTIONS = new Set(['admin', 'details', 'market', 'curated']);
 
-export const onRequest = async ({ request, env, next }: Context): Promise<Response> => {
-  if (request.method !== 'GET' && request.method !== 'HEAD') return next();
+/**
+ * Crawlers that render the whole app (each page runs a dozen database queries) and ignore
+ * robots.txt. Reflectionbot crawled every item, trait-filter and wallet page around the clock in
+ * Dec 2026, most of the database's traffic. They may read the home and collection pages; anything
+ * else gets a 403 before the app (and its queries) loads. public/robots.txt says the same.
+ */
+const LIMITED_CRAWLERS = ['reflectionbot'];
+const CRAWLER_PAGE = /^\/(curated\/[a-z0-9][a-z0-9-]*\/?)?$/;
 
+export const onRequest = async ({ request, env, next }: Context): Promise<Response> => {
   const url = new URL(request.url);
   const userAgent = (request.headers.get('user-agent') ?? '').toLowerCase();
+
+  if (LIMITED_CRAWLERS.some((bot) => userAgent.includes(bot)) && (url.search || !CRAWLER_PAGE.test(url.pathname))) {
+    return new Response('Forbidden', { status: 403, headers: { 'content-type': 'text/plain; charset=UTF-8' } });
+  }
+
+  if (request.method !== 'GET' && request.method !== 'HEAD') return next();
+
   const isBot = PREVIEW_BOTS.some((bot) => userAgent.includes(bot)) || url.searchParams.has('og-preview');
   if (!isBot) return next();
 

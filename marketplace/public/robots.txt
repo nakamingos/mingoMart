@@ -1,7 +1,13 @@
 # Reflectionbot crawled every item, trait and wallet page around the clock (Dec 2026); each page
-# it renders runs a dozen database queries. Link-preview bots (X, Discord, ...) stay allowed.
+# it renders runs a dozen database queries. It may read the home page and each collection's page
+# (/curated/<slug>, no query string), nothing else; functions/[[path]].ts enforces the same.
+# Longest matching rule wins. Link-preview bots (X, Discord, ...) stay allowed.
 User-agent: Reflectionbot
 Disallow: /
+Allow: /$
+Allow: /curated/
+Disallow: /curated/*/
+Disallow: /curated/*?
 
 User-agent: *
 Allow: /
