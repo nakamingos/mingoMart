@@ -56,6 +56,8 @@ const X_TITLE_TESTS: Record<string, string> = {
   '2': 'ᅟ', // Hangul choseong filler: likewise
   '3': '᠎', // Mongolian vowel separator: invisible
   '4': '·', // a middle dot: visible, but tiny
+  '5': 'Ethereum Punk #5157', // controls: ordinary titles, to check X shows titles at all
+  '6': 'Mingo Mart',
 };
 
 const HASH_ID = /^0x[0-9a-fA-F]{64}$/;
