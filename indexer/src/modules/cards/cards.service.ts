@@ -86,7 +86,8 @@ export class CardsService {
       if (!data) return await this.generateOtherEthscriptionCard(hashId, variant);
 
       const { ethscription, collection, attributes } = data;
-      const imageUrl = await this.cardImageUrl(`${key}.png`, () => this.buildEthscriptionCardImage(data, variant));
+      const image = imageVariant(variant);
+      const imageUrl = await this.cardImageUrl(`details-${hashId}${variantSuffix(image)}.png`, () => this.buildEthscriptionCardImage(data, image));
 
       // The item's name from its attributes, or the collection's name for one item and its number
       const nameAttr = attributes?.values?.['Name'] || attributes?.values?.['name'];
@@ -125,13 +126,14 @@ export class CardsService {
     if (!ethscription?.ethscription_number) return this.generateFallbackHtml('ethscription', { hashId });
 
     const item = ethscription.collection_item;
-    const imageUrl = await this.cardImageUrl(`${key}.png`, () => this.imgSvc.generateEthscriptionShareImage({
+    const image = imageVariant(variant);
+    const imageUrl = await this.cardImageUrl(`details-${hashId}${variantSuffix(image)}.png`, () => this.imgSvc.generateEthscriptionShareImage({
       ethscriptionNumber: ethscription.ethscription_number,
       collection: item ? { name: item.collectionName, itemNumber: item.index } : null,
       inscribedAt: ethscription.block_timestamp ? new Date(Number(ethscription.block_timestamp) * 1000) : null,
       mimetype: ethscription.mimetype ?? null,
       content: ethscriptionContent(ethscription),
-    }, variant));
+    }, image));
 
     const title = item
       ? item.name || `${item.collectionName} #${item.index ?? ethscription.ethscription_number}`
@@ -164,13 +166,14 @@ export class CardsService {
       if (!collection?.active) return this.generateFallbackHtml('collection', { slug });
 
       // An animated banner or icon makes the default card a GIF
-      const imageUrl = await this.storedCardImageUrl(key, ['png', 'gif'], async () => {
+      const image = imageVariant(variant);
+      const imageUrl = await this.storedCardImageUrl(`collection-${slug}${variantSuffix(image)}`, ['png', 'gif'], async () => {
         // The card shows the collection's banner, or a few of its items
         const banner = await this.bannerContent(collection.posterHashId);
         const collections = await this.storageSvc.fetchCollectionsWithPreviews();
         const withPreviews = collections.find((c) => c.ethscription.slug === slug)?.ethscription;
         if (!withPreviews) throw new Error(`No previews for ${slug}`);
-        return this.imgSvc.generateCollectionSocialImage(withPreviews, withPreviews.previews, variant, banner);
+        return this.imgSvc.generateCollectionSocialImage(withPreviews, withPreviews.previews, image, banner);
       });
 
       const html = this.generateSocialHtml({
@@ -330,9 +333,9 @@ export class CardsService {
     siteName: string;
     variant?: CardVariant;
   }): string {
-    // X shows the title as a label over the card's bottom-left corner. The card already shows the
-    // item, so X's version gets a blank title (U+2800: X requires one, and doesn't trim this one)
-    const title = data.variant === 'x' ? BLANK_TITLE : escapeHtml(data.title);
+    // X shows the title as a label over the card's bottom-left corner, which the card already
+    // fills with the item's name (a blank title shows the domain instead): X gets the flamingo only
+    const title = data.variant === 'x' ? X_TITLE : escapeHtml(data.title);
     const description = escapeHtml(data.description);
     const siteName = escapeHtml(data.siteName);
     const url = escapeHtml(`${siteUrl()}${data.url}`);
@@ -398,8 +401,13 @@ export class CardsService {
   }
 }
 
-/** A blank Braille pattern: shows as nothing, but isn't whitespace, so it isn't trimmed away */
-const BLANK_TITLE = '\u2800';
+/** X's title for every card: X shows it as a label over the card */
+const X_TITLE = '🦩';
+
+/** X's timeline uses the default card image (its own version only changes the title); X chat has its own */
+function imageVariant(variant: CardVariant): CardVariant {
+  return variant === 'x' ? 'default' : variant;
+}
 
 function escapeHtml(text: string): string {
   return text

@@ -133,24 +133,25 @@ describe('CardsService link previews', () => {
     }), 'default');
   });
 
-  it("keeps X's version of a card in its own file", async () => {
+  it("gives X the default card image, and X chat its own", async () => {
     const { cards, imgSvc, finishImage } = setup(false);
 
-    const pending = cards.generateEthscriptionCard(hashId, 'x');
+    const pending = cards.generateEthscriptionCard(hashId, 'xchat');
     await settle();
     finishImage(Buffer.from('png'));
-    const html = await pending;
+    expect(await pending).toMatch(new RegExp(`cards/details-${hashId}-xchat\\.png\\?v=\\d+`));
+    expect(imgSvc.generateSocialShareImage).toHaveBeenCalledWith(expect.anything(), 'xchat');
 
-    expect(html).toMatch(new RegExp(`cards/details-${hashId}-x\\.png\\?v=\\d+`));
-    expect(imgSvc.generateSocialShareImage).toHaveBeenCalledWith(expect.anything(), 'x');
+    const x = await setup(true).cards.generateEthscriptionCard(hashId, 'x');
+    expect(x).toContain(`content="${imageUrl}?v=`);
   });
 
-  it("gives X's version a blank title (X shows it over the card), and others the name", async () => {
+  it("gives X's version a flamingo title (X shows it over the card), and others the name", async () => {
     const { cards } = setup(true);
 
     const x = await cards.generateEthscriptionCard(hashId, 'x');
-    expect(x).toContain('<meta property="twitter:title" content="⠀">');
-    expect(x).toContain('<meta property="og:title" content="⠀">');
+    expect(x).toContain('<meta property="twitter:title" content="🦩">');
+    expect(x).toContain('<meta property="og:title" content="🦩">');
     expect(x).not.toContain('Bird #7');
 
     for (const variant of ['default', 'xchat'] as const) {
