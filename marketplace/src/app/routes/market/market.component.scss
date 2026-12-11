@@ -302,6 +302,15 @@
   padding-top: 1rem;
 }
 
+.empty-grid {
+  padding: 3rem 0;
+
+  p {
+    margin: 0 0 .5rem;
+    font-size: 1.25rem;
+  }
+}
+
 form {
   display: grid;
   grid-template-columns: 100%;

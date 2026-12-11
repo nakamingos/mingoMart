@@ -91,7 +91,7 @@ export const marketStateReducer: ActionReducer<MarketState, Action> = createRedu
   on(actions.setActiveMarketRouteData, (state, { activeMarketRouteData }) => {
     const setActiveMarketRouteData = {
       ...state,
-      activeMarketRouteData,
+      activeMarketRouteData: { ...activeMarketRouteData, loaded: true },
     };
     return setActiveMarketRouteData
   }),
@@ -106,6 +106,8 @@ export const marketStateReducer: ActionReducer<MarketState, Action> = createRedu
     const setActiveTraitFilters = {
       ...state,
       activeTraitFilters: traitFilters,
+      // The grid keeps the last results until the new ones arrive, but isn't "loaded" for these filters yet
+      activeMarketRouteData: { ...state.activeMarketRouteData, loaded: false },
     };
     return setActiveTraitFilters
   }),

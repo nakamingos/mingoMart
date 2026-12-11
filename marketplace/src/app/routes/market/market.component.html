@@ -125,6 +125,12 @@
           }
 
           <div class="grid-area-wrapper">
+            @if (marketType === 'all' && marketItemData.loaded && !marketItemData.total) {
+              <div class="empty-grid">
+                <p>No {{ gridCollection?.pluralName || 'items' }} match these filters.</p>
+                <a class="highlight" [routerLink]="[]">Clear filters</a>
+              </div>
+            } @else {
             <app-market-item-grid
               [observe]="true"
               [marketType]="marketType"
@@ -147,6 +153,7 @@
               [(selected)]="selected"
               (selectedChange)="selectedChange($event)"
             />
+            }
           </div>
         </div>
         <div class="right">

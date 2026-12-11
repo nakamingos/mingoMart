@@ -15,6 +15,8 @@ export interface MarketState {
   activeMarketRouteData: {
     data: MarketItem[];
     total: number;
+    /** False until results for the current collection and filters arrive (an empty grid means "loading" until then) */
+    loaded?: boolean;
   };
   pagination: PaginationState;
 
