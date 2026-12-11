@@ -9,7 +9,8 @@ const data = {
   attributes: { values: { Eyes: 'Red' } },
 };
 
-const MADE_AT = 'Mon, 07 Dec 2026 23:00:00 GMT';
+// After CARD_DESIGN_SINCE: older stored cards count as outdated and are remade first
+const MADE_AT = 'Thu, 10 Dec 2026 12:00:00 GMT';
 
 function setup(stored: boolean, lastModified = MADE_AT) {
   let finishImage: (buffer: Buffer) => void = () => {};
@@ -142,6 +143,19 @@ describe('CardsService link previews', () => {
 
     expect(html).toMatch(new RegExp(`cards/details-${hashId}-x\\.png\\?v=\\d+`));
     expect(imgSvc.generateSocialShareImage).toHaveBeenCalledWith(expect.anything(), 'x');
+  });
+
+  it("gives X's version a blank title (X shows it over the card), and others the name", async () => {
+    const { cards } = setup(true);
+
+    const x = await cards.generateEthscriptionCard(hashId, 'x');
+    expect(x).toContain('<meta property="twitter:title" content="⠀">');
+    expect(x).toContain('<meta property="og:title" content="⠀">');
+    expect(x).not.toContain('Bird #7');
+
+    for (const variant of ['default', 'xchat'] as const) {
+      expect(await cards.generateEthscriptionCard(hashId, variant)).toContain('<meta property="twitter:title" content="Bird #7">');
+    }
   });
 
   it('escapes names', async () => {

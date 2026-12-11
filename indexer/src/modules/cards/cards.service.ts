@@ -100,6 +100,7 @@ export class CardsService {
         image: imageUrl,
         url: `/details/${hashId}`,
         siteName: 'Mingo Mart',
+        variant,
       });
       this.toCache(this.pages, key, html);
       return html;
@@ -141,6 +142,7 @@ export class CardsService {
       image: imageUrl,
       url: `/details/${hashId}`,
       siteName: 'Mingo Mart',
+      variant,
     });
     this.toCache(this.pages, key, html);
     return html;
@@ -177,6 +179,7 @@ export class CardsService {
         image: imageUrl,
         url: `/${slug}`,
         siteName: 'Mingo Mart',
+        variant,
       });
       this.toCache(this.pages, key, html);
       return html;
@@ -325,8 +328,11 @@ export class CardsService {
     image: string;
     url: string;
     siteName: string;
+    variant?: CardVariant;
   }): string {
-    const title = escapeHtml(data.title);
+    // X shows the title as a label over the card's bottom-left corner. The card already shows the
+    // item, so X's version gets a blank title (U+2800: X requires one, and doesn't trim this one)
+    const title = data.variant === 'x' ? BLANK_TITLE : escapeHtml(data.title);
     const description = escapeHtml(data.description);
     const siteName = escapeHtml(data.siteName);
     const url = escapeHtml(`${siteUrl()}${data.url}`);
@@ -391,6 +397,9 @@ export class CardsService {
     });
   }
 }
+
+/** A blank Braille pattern: shows as nothing, but isn't whitespace, so it isn't trimmed away */
+const BLANK_TITLE = '\u2800';
 
 function escapeHtml(text: string): string {
   return text
