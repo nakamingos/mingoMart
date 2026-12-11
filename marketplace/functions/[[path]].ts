@@ -67,6 +67,11 @@ const X_TITLE_TESTS: Record<string, string> = {
   '12': 'Mingo',
   '13': 'M M',
   '14': '🦩 Mingo Mart',
+  // X wants 4+ characters (MMM no, MMMM yes): the invisible ones, four times
+  '15': '\u3164'.repeat(4),
+  '16': '\u2800'.repeat(4),
+  '17': '\u115F'.repeat(4),
+  '18': '🦩🦩🦩🦩',
 };
 
 const HASH_ID = /^0x[0-9a-fA-F]{64}$/;
