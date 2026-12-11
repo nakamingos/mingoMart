@@ -57,17 +57,17 @@ const NOT_COLLECTIONS = new Set(['admin', 'details', 'market', 'curated']);
 /**
  * Crawlers that render the whole app (each page runs a dozen database queries) and ignore
  * robots.txt. Reflectionbot crawled every item, trait-filter and wallet page around the clock in
- * Dec 2026, most of the database's traffic. They may read the home and collection pages; anything
+ * Dec 2026, most of the database's traffic. They may read the home page and collection pages
+ * (/<slug>, or the old /curated/<slug> that redirects there), without a query string; anything
  * else gets a 403 before the app (and its queries) loads. public/robots.txt says the same.
  */
 const LIMITED_CRAWLERS = ['reflectionbot'];
-const CRAWLER_PAGE = /^\/(curated\/[a-z0-9][a-z0-9-]*\/?)?$/;
 
 export const onRequest = async ({ request, env, next }: Context): Promise<Response> => {
   const url = new URL(request.url);
   const userAgent = (request.headers.get('user-agent') ?? '').toLowerCase();
 
-  if (LIMITED_CRAWLERS.some((bot) => userAgent.includes(bot)) && (url.search || !CRAWLER_PAGE.test(url.pathname))) {
+  if (LIMITED_CRAWLERS.some((bot) => userAgent.includes(bot)) && (url.search || !isCrawlerPage(url.pathname))) {
     return new Response('Forbidden', { status: 403, headers: { 'content-type': 'text/plain; charset=UTF-8' } });
   }
 
@@ -102,6 +102,16 @@ export const onRequest = async ({ request, env, next }: Context): Promise<Respon
     return next();
   }
 };
+
+/** The home page or a collection's page: what LIMITED_CRAWLERS may read */
+function isCrawlerPage(pathname: string): boolean {
+  const segments = pathname.split('/').filter(Boolean);
+  if (segments[0] === 'curated') segments.shift();
+  if (segments.length === 0) return pathname === '/';
+  if (segments.length !== 1) return false;
+  const slug = segments[0];
+  return SLUG.test(slug) && !NOT_COLLECTIONS.has(slug) && !/^0x[0-9a-f]{40}$/.test(slug);
+}
 
 /** The relay's card for a site path, or null for pages without one */
 function cardPathFor(pathname: string): string | null {
