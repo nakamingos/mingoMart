@@ -50,6 +50,14 @@ const PREVIEW_BOTS = [
   'bingbot',
 ];
 
+/** TEMPORARY: the candidate titles ?xt=<n> picks from (see onRequest) */
+const X_TITLE_TESTS: Record<string, string> = {
+  '1': 'ㅤ', // Hangul filler: a letter that shows as blank
+  '2': 'ᅟ', // Hangul choseong filler: likewise
+  '3': '᠎', // Mongolian vowel separator: invisible
+  '4': '·', // a middle dot: visible, but tiny
+};
+
 const HASH_ID = /^0x[0-9a-fA-F]{64}$/;
 const SLUG = /^[a-z0-9][a-z0-9-]*$/;
 const NOT_COLLECTIONS = new Set(['admin', 'details', 'market', 'curated']);
@@ -91,7 +99,17 @@ export const onRequest = async ({ request, env, next }: Context): Promise<Respon
     } as RequestInit);
     if (!response.ok) return next();
 
-    return new Response(request.method === 'HEAD' ? null : await response.text(), {
+    let html = await response.text();
+    // TEMPORARY (Dec 2026): ?xt=<n> tries a candidate title on X's version, to find one X shows
+    // as nothing in the label it draws over the card (it shows the domain for blank or emoji titles)
+    const testTitle = variant === 'x' ? X_TITLE_TESTS[url.searchParams.get('xt') ?? ''] : undefined;
+    if (testTitle) {
+      html = html
+        .replace(/(<meta property="(?:twitter|og):title" content=")[^"]*(")/g, `$1${testTitle}$2`)
+        .replace(/<title>[^<]*<\/title>/, `<title>${testTitle}</title>`);
+    }
+
+    return new Response(request.method === 'HEAD' ? null : html, {
       headers: {
         'content-type': 'text/html; charset=UTF-8',
         'cache-control': 'public, max-age=300',
