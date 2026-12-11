@@ -59,6 +59,8 @@ const X_TITLE_TESTS: Record<string, string> = {
   '5': 'Ethereum Punk #5157', // controls: ordinary titles, to check X shows titles at all
   '6': 'Mingo Mart',
   '7': 'Ξ', // the ether sign (a Greek letter): a one-character label
+  '8': 'MM',
+  '9': 'M', // one Latin letter: tells us whether X wants two or more characters
 };
 
 const HASH_ID = /^0x[0-9a-fA-F]{64}$/;
