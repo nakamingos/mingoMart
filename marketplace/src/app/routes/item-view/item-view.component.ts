@@ -77,7 +77,8 @@ export class ItemViewComponent {
     filter((params: any) => !!params.hashId),
     distinctUntilChanged((prev, curr) => prev.hashId === curr.hashId),
     switchMap((params: any) => this.dataSvc.fetchSingleMarketItem(params.hashId)),
-    tap((marketItem: MarketItem) => this.store.dispatch(setMarketSlug({ marketSlug: marketItem.slug }))),
+    // The header and theme follow the item's collection; its market data waits for a page that shows it
+    tap((marketItem: MarketItem) => this.store.dispatch(setMarketSlug({ marketSlug: marketItem.slug, loadMarketData: false }))),
     shareReplay({ bufferSize: 1, refCount: true }),
   );
 

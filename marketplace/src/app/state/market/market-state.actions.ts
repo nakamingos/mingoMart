@@ -7,7 +7,11 @@ import { SortOption } from '@/models/sorts.model';
 
 export const setMarketSlug = createAction(
   '[Market State] Set Market slug',
-  props<{ marketSlug: MarketState['marketSlug'] }>()
+  /**
+   * loadMarketData: false (item pages) sets the collection without loading its grid preview,
+   * listings and activity, which only collection pages and grids show
+   */
+  props<{ marketSlug: MarketState['marketSlug']; loadMarketData?: boolean }>()
 );
 
 export const setMarketType = createAction(

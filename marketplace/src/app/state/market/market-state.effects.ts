@@ -4,7 +4,7 @@ import { Actions, createEffect, ofType } from '@ngrx/effects';
 import { ROUTER_NAVIGATION, RouterNavigationPayload, getRouterSelectors } from '@ngrx/router-store';
 import { Store } from '@ngrx/store';
 
-import { combineLatest, distinctUntilChanged, filter, forkJoin, from, map, mergeMap, of, scan, switchMap, take, tap, withLatestFrom } from 'rxjs';
+import { combineLatest, distinctUntilChanged, filter, forkJoin, from, map, mergeMap, of, scan, share, switchMap, take, tap, withLatestFrom } from 'rxjs';
 
 import * as marketStateActions from '../market/market-state.actions';
 import * as marketStateSelectors from '../market/market-state.selectors';
@@ -34,6 +34,24 @@ const EVENT_FETCH_SIZE = EVENT_PAGE_SIZE + EVENT_LOOKAHEAD;
 export class MarketStateEffects {
 
   defaultFetchLength = 249;
+
+  /**
+   * The collection whose grid preview, listings and activity to load: each time a collection page
+   * or grid makes a collection current, unless its data is still loaded. Item pages make their
+   * collection current without loading (loadMarketData: false). Changing the collection clears the
+   * loaded data (the reducer), so coming back to one loads it again.
+   */
+  private marketSlugToLoad$ = this.actions$.pipe(
+    ofType(marketStateActions.setMarketSlug),
+    scan((acc, { marketSlug, loadMarketData }) => {
+      const loaded = marketSlug === acc.current && acc.loaded;
+      const load = loadMarketData !== false && !loaded;
+      return { current: marketSlug, loaded: loaded || load, load };
+    }, { current: '' as string, loaded: false, load: false }),
+    filter(({ load }) => load),
+    map(({ current }) => ({ marketSlug: current })),
+    share(),
+  );
 
   setMarketFromRoute$ = createEffect(() => this.actions$.pipe(
     ofType(ROUTER_NAVIGATION),
@@ -127,9 +145,7 @@ export class MarketStateEffects {
     ),
   ));
 
-  fetchMarketData$ = createEffect(() => this.actions$.pipe(
-    ofType(marketStateActions.setMarketSlug),
-    distinctUntilChanged((a, b) => a.marketSlug === b.marketSlug),
+  fetchMarketData$ = createEffect(() => this.marketSlugToLoad$.pipe(
     // tap(({ marketSlug }) => console.log('fetchMarketData$', marketSlug)),
     switchMap(({ marketSlug }) => this.dataSvc.fetchMarketData(marketSlug)),
     map((marketData) => marketStateActions.setMarketData({ marketData }))
@@ -149,9 +165,7 @@ export class MarketStateEffects {
     map((items) => marketStateActions.setOwned({ owned: items })),
   ));
 
-  fetchEvents$ = createEffect(() => this.actions$.pipe(
-    ofType(marketStateActions.setMarketSlug),
-    distinctUntilChanged((a, b) => a.marketSlug === b.marketSlug),
+  fetchEvents$ = createEffect(() => this.marketSlugToLoad$.pipe(
     // tap(({ marketSlug }) => console.log('fetchEvents$', marketSlug)),
     switchMap(({ marketSlug }) => {
       return combineLatest([
@@ -191,9 +205,7 @@ export class MarketStateEffects {
     map(([{ events, lookahead, hasMoreEvents }]) => dataStateActions.setEvents({ events, eventsLookahead: lookahead, hasMoreEvents })),
   ));
 
-  clearEventsOnMarketSlugChange$ = createEffect(() => this.actions$.pipe(
-    ofType(marketStateActions.setMarketSlug),
-    distinctUntilChanged((a, b) => a.marketSlug === b.marketSlug),
+  clearEventsOnMarketSlugChange$ = createEffect(() => this.marketSlugToLoad$.pipe(
     map(() => dataStateActions.setEvents({ events: [], hasMoreEvents: false })),
   ));
 
@@ -213,9 +225,7 @@ export class MarketStateEffects {
   ));
 
   // Handle pager reset
-  resetEventPage$ = createEffect(() => this.actions$.pipe(
-    ofType(marketStateActions.setMarketSlug),
-    distinctUntilChanged((a, b) => a.marketSlug === b.marketSlug),
+  resetEventPage$ = createEffect(() => this.marketSlugToLoad$.pipe(
     // tap(({ marketSlug }) => console.log('resetEventPage$', marketSlug)),
     switchMap(() => this.store.select(appStateSelectors.selectEventTypeFilter).pipe(
       distinctUntilChanged(),
@@ -223,9 +233,7 @@ export class MarketStateEffects {
     ))
   ));
 
-  fetchAll$ = createEffect(() => this.actions$.pipe(
-    ofType(marketStateActions.setMarketSlug),
-    distinctUntilChanged((a, b) => a.marketSlug === b.marketSlug),
+  fetchAll$ = createEffect(() => this.marketSlugToLoad$.pipe(
     // tap(({ marketSlug }) => console.log('fetchAll$', marketSlug)),
     switchMap(({ marketSlug }) => {
       return this.dataSvc.fetchAllWithPagination(marketSlug, 0, 110, {}).pipe(
