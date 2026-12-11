@@ -72,6 +72,11 @@ const X_TITLE_TESTS: Record<string, string> = {
   '16': '\u2800'.repeat(4),
   '17': '\u115F'.repeat(4),
   '18': '🦩🦩🦩🦩',
+  // Four invisible characters give an empty label; zero-width ones might make it narrower
+  '19': '\u200B'.repeat(4), // zero-width space
+  '20': '\u2060'.repeat(4), // word joiner
+  '21': '\u180E'.repeat(4), // Mongolian vowel separator
+  '22': '\u2800' + '\u200B'.repeat(3), // one blank-width character, then zero-width ones
 };
 
 const HASH_ID = /^0x[0-9a-fA-F]{64}$/;
