@@ -50,35 +50,6 @@ const PREVIEW_BOTS = [
   'bingbot',
 ];
 
-/** TEMPORARY: the candidate titles ?xt=<n> picks from (see onRequest) */
-const X_TITLE_TESTS: Record<string, string> = {
-  '1': 'ㅤ', // Hangul filler: a letter that shows as blank
-  '2': 'ᅟ', // Hangul choseong filler: likewise
-  '3': '᠎', // Mongolian vowel separator: invisible
-  '4': '·', // a middle dot: visible, but tiny
-  '5': 'Ethereum Punk #5157', // controls: ordinary titles, to check X shows titles at all
-  '6': 'Mingo Mart',
-  '7': 'Ξ', // the ether sign (a Greek letter): a one-character label
-  '8': 'MM',
-  '9': 'M', // one Latin letter: tells us whether X wants two or more characters
-  // Length probes (X dropped Ξ, M and MM but showed Mingo Mart)
-  '10': 'MMM',
-  '11': 'MMMM',
-  '12': 'Mingo',
-  '13': 'M M',
-  '14': '🦩 Mingo Mart',
-  // X wants 4+ characters (MMM no, MMMM yes): the invisible ones, four times
-  '15': '\u3164'.repeat(4),
-  '16': '\u2800'.repeat(4),
-  '17': '\u115F'.repeat(4),
-  '18': '🦩🦩🦩🦩',
-  // Four invisible characters give an empty label; zero-width ones might make it narrower
-  '19': '\u200B'.repeat(4), // zero-width space
-  '20': '\u2060'.repeat(4), // word joiner
-  '21': '\u180E'.repeat(4), // Mongolian vowel separator
-  '22': '\u2800' + '\u200B'.repeat(3), // one blank-width character, then zero-width ones
-};
-
 const HASH_ID = /^0x[0-9a-fA-F]{64}$/;
 const SLUG = /^[a-z0-9][a-z0-9-]*$/;
 const NOT_COLLECTIONS = new Set(['admin', 'details', 'market', 'curated']);
@@ -120,17 +91,7 @@ export const onRequest = async ({ request, env, next }: Context): Promise<Respon
     } as RequestInit);
     if (!response.ok) return next();
 
-    let html = await response.text();
-    // TEMPORARY (Dec 2026): ?xt=<n> tries a candidate title on X's version, to find one X shows
-    // as nothing in the label it draws over the card (it shows the domain for blank or emoji titles)
-    const testTitle = variant === 'x' ? X_TITLE_TESTS[url.searchParams.get('xt') ?? ''] : undefined;
-    if (testTitle) {
-      html = html
-        .replace(/(<meta property="(?:twitter|og):title" content=")[^"]*(")/g, `$1${testTitle}$2`)
-        .replace(/<title>[^<]*<\/title>/, `<title>${testTitle}</title>`);
-    }
-
-    return new Response(request.method === 'HEAD' ? null : html, {
+    return new Response(request.method === 'HEAD' ? null : await response.text(), {
       headers: {
         'content-type': 'text/html; charset=UTF-8',
         'cache-control': 'public, max-age=300',

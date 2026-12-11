@@ -39,8 +39,9 @@ interface CardLayout {
 
 const CARD_LAYOUTS: Record<CardVariant, CardLayout> = {
   default: { logoX: 35, labelX: 34, numberX: 30, rightEdge: 60, showNumber: true },
-  // X's timeline doesn't crop cards: X uses the default card (CardsService shares its files)
-  x: { logoX: 35, labelX: 34, numberX: 30, rightEdge: 60, showNumber: true },
+  // X's timeline doesn't crop cards, but draws the page's title as a label over the bottom-left
+  // corner (it can't be turned off: X shows the domain instead), so X's card leaves that corner empty
+  x: { logoX: 35, labelX: 34, numberX: 30, rightEdge: 60, showNumber: false },
   // X chat (WhatsApp/2) crops the sides
   xchat: { logoX: 80, labelX: 80, numberX: 76, rightEdge: 80, showNumber: true },
 };

@@ -133,30 +133,32 @@ describe('CardsService link previews', () => {
     }), 'default');
   });
 
-  it("gives X the default card image, and X chat its own", async () => {
-    const { cards, imgSvc, finishImage } = setup(false);
+  it("keeps X's and X chat's versions of a card in their own files, with the item's name as the title", async () => {
+    for (const variant of ['x', 'xchat'] as const) {
+      const { cards, imgSvc, finishImage } = setup(false);
 
-    const pending = cards.generateEthscriptionCard(hashId, 'xchat');
-    await settle();
-    finishImage(Buffer.from('png'));
-    expect(await pending).toMatch(new RegExp(`cards/details-${hashId}-xchat\\.png\\?v=\\d+`));
-    expect(imgSvc.generateSocialShareImage).toHaveBeenCalledWith(expect.anything(), 'xchat');
+      const pending = cards.generateEthscriptionCard(hashId, variant);
+      await settle();
+      finishImage(Buffer.from('png'));
+      const html = await pending;
 
-    const x = await setup(true).cards.generateEthscriptionCard(hashId, 'x');
-    expect(x).toContain(`content="${imageUrl}?v=`);
+      expect(html).toMatch(new RegExp(`cards/details-${hashId}-${variant}\\.png\\?v=\\d+`));
+      expect(html).toContain('<meta property="twitter:title" content="Bird #7">');
+      expect(imgSvc.generateSocialShareImage).toHaveBeenCalledWith(expect.anything(), variant);
+    }
   });
 
-  it("gives X's version a flamingo title (X shows it over the card), and others the name", async () => {
-    const { cards } = setup(true);
+  it("remakes X's cards made before X's own design change, but not the others", async () => {
+    const madeBetween = 'Thu, 10 Dec 2026 12:00:00 GMT'; // after CARD_DESIGN_SINCE, before X's
+    const fresh = await setup(true, madeBetween).cards.generateEthscriptionCard(hashId, 'xchat');
+    expect(fresh).toContain(`v=${Date.parse(madeBetween)}`);
 
-    const x = await cards.generateEthscriptionCard(hashId, 'x');
-    expect(x).toContain('<meta property="twitter:title" content="🦩">');
-    expect(x).toContain('<meta property="og:title" content="🦩">');
-    expect(x).not.toContain('Bird #7');
-
-    for (const variant of ['default', 'xchat'] as const) {
-      expect(await cards.generateEthscriptionCard(hashId, variant)).toContain('<meta property="twitter:title" content="Bird #7">');
-    }
+    const { cards, imgSvc, finishImage } = setup(true, madeBetween);
+    const pending = cards.generateEthscriptionCard(hashId, 'x');
+    await settle();
+    finishImage(Buffer.from('png'));
+    expect(await pending).not.toContain(`v=${Date.parse(madeBetween)}`);
+    expect(imgSvc.generateSocialShareImage).toHaveBeenCalledWith(expect.anything(), 'x');
   });
 
   it('escapes names', async () => {

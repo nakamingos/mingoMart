@@ -23,6 +23,14 @@ const STORED_CHECK_TIMEOUT_MS = 2000;
  */
 const CARD_DESIGN_SINCE = Date.parse('2026-12-10T01:30:00Z');
 
+/** Likewise for X's cards only (<name>-x): normal margins and an empty bottom-left corner since then */
+const X_CARD_DESIGN_SINCE = Date.parse('2026-12-11T10:55:00Z');
+
+/** When a stored card image of this name went out of date */
+function designSince(name: string): number {
+  return name.endsWith('-x') ? Math.max(CARD_DESIGN_SINCE, X_CARD_DESIGN_SINCE) : CARD_DESIGN_SINCE;
+}
+
 /** How long fetching a collection's banner from the ethscriptions APIs gets */
 const BANNER_TIMEOUT_MS = 10_000;
 
@@ -86,8 +94,7 @@ export class CardsService {
       if (!data) return await this.generateOtherEthscriptionCard(hashId, variant);
 
       const { ethscription, collection, attributes } = data;
-      const image = imageVariant(variant);
-      const imageUrl = await this.cardImageUrl(`details-${hashId}${variantSuffix(image)}.png`, () => this.buildEthscriptionCardImage(data, image));
+      const imageUrl = await this.cardImageUrl(`${key}.png`, () => this.buildEthscriptionCardImage(data, variant));
 
       // The item's name from its attributes, or the collection's name for one item and its number
       const nameAttr = attributes?.values?.['Name'] || attributes?.values?.['name'];
@@ -101,7 +108,6 @@ export class CardsService {
         image: imageUrl,
         url: `/details/${hashId}`,
         siteName: 'Mingo Mart',
-        variant,
       });
       this.toCache(this.pages, key, html);
       return html;
@@ -126,14 +132,13 @@ export class CardsService {
     if (!ethscription?.ethscription_number) return this.generateFallbackHtml('ethscription', { hashId });
 
     const item = ethscription.collection_item;
-    const image = imageVariant(variant);
-    const imageUrl = await this.cardImageUrl(`details-${hashId}${variantSuffix(image)}.png`, () => this.imgSvc.generateEthscriptionShareImage({
+    const imageUrl = await this.cardImageUrl(`${key}.png`, () => this.imgSvc.generateEthscriptionShareImage({
       ethscriptionNumber: ethscription.ethscription_number,
       collection: item ? { name: item.collectionName, itemNumber: item.index } : null,
       inscribedAt: ethscription.block_timestamp ? new Date(Number(ethscription.block_timestamp) * 1000) : null,
       mimetype: ethscription.mimetype ?? null,
       content: ethscriptionContent(ethscription),
-    }, image));
+    }, variant));
 
     const title = item
       ? item.name || `${item.collectionName} #${item.index ?? ethscription.ethscription_number}`
@@ -144,7 +149,6 @@ export class CardsService {
       image: imageUrl,
       url: `/details/${hashId}`,
       siteName: 'Mingo Mart',
-      variant,
     });
     this.toCache(this.pages, key, html);
     return html;
@@ -166,14 +170,13 @@ export class CardsService {
       if (!collection?.active) return this.generateFallbackHtml('collection', { slug });
 
       // An animated banner or icon makes the default card a GIF
-      const image = imageVariant(variant);
-      const imageUrl = await this.storedCardImageUrl(`collection-${slug}${variantSuffix(image)}`, ['png', 'gif'], async () => {
+      const imageUrl = await this.storedCardImageUrl(key, ['png', 'gif'], async () => {
         // The card shows the collection's banner, or a few of its items
         const banner = await this.bannerContent(collection.posterHashId);
         const collections = await this.storageSvc.fetchCollectionsWithPreviews();
         const withPreviews = collections.find((c) => c.ethscription.slug === slug)?.ethscription;
         if (!withPreviews) throw new Error(`No previews for ${slug}`);
-        return this.imgSvc.generateCollectionSocialImage(withPreviews, withPreviews.previews, image, banner);
+        return this.imgSvc.generateCollectionSocialImage(withPreviews, withPreviews.previews, variant, banner);
       });
 
       const html = this.generateSocialHtml({
@@ -182,7 +185,6 @@ export class CardsService {
         image: imageUrl,
         url: `/${slug}`,
         siteName: 'Mingo Mart',
-        variant,
       });
       this.toCache(this.pages, key, html);
       return html;
@@ -235,7 +237,7 @@ export class CardsService {
       return { url, storedAt: await this.storedAt(url) };
     }));
     const newest = stored.filter((s) => s.storedAt !== null).sort((a, b) => b.storedAt - a.storedAt)[0];
-    if (newest && newest.storedAt >= CARD_DESIGN_SINCE) return `${newest.url}?v=${newest.storedAt}`;
+    if (newest && newest.storedAt >= designSince(name)) return `${newest.url}?v=${newest.storedAt}`;
     return making;
   }
 
@@ -331,11 +333,8 @@ export class CardsService {
     image: string;
     url: string;
     siteName: string;
-    variant?: CardVariant;
   }): string {
-    // X shows the title as a label over the card's bottom-left corner, which the card already
-    // fills with the item's name (a blank title shows the domain instead): X gets the flamingo only
-    const title = data.variant === 'x' ? X_TITLE : escapeHtml(data.title);
+    const title = escapeHtml(data.title);
     const description = escapeHtml(data.description);
     const siteName = escapeHtml(data.siteName);
     const url = escapeHtml(`${siteUrl()}${data.url}`);
@@ -401,13 +400,6 @@ export class CardsService {
   }
 }
 
-/** X's title for every card: X shows it as a label over the card */
-const X_TITLE = '🦩';
-
-/** X's timeline uses the default card image (its own version only changes the title); X chat has its own */
-function imageVariant(variant: CardVariant): CardVariant {
-  return variant === 'x' ? 'default' : variant;
-}
 
 function escapeHtml(text: string): string {
   return text
