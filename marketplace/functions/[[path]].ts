@@ -61,6 +61,12 @@ const X_TITLE_TESTS: Record<string, string> = {
   '7': 'Ξ', // the ether sign (a Greek letter): a one-character label
   '8': 'MM',
   '9': 'M', // one Latin letter: tells us whether X wants two or more characters
+  // Length probes (X dropped Ξ, M and MM but showed Mingo Mart)
+  '10': 'MMM',
+  '11': 'MMMM',
+  '12': 'Mingo',
+  '13': 'M M',
+  '14': '🦩 Mingo Mart',
 };
 
 const HASH_ID = /^0x[0-9a-fA-F]{64}$/;
