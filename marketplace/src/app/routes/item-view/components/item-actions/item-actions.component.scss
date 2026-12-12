@@ -50,6 +50,26 @@ button,
     width: auto;
   }
 
+  // Greyed out until the item is withdrawn from escrow
+  &.needs-withdraw {
+    opacity: .45;
+    cursor: not-allowed;
+    gap: 1rem;
+
+    .note {
+      font-size: 1.2rem;
+      font-weight: 400;
+      text-align: right;
+    }
+
+    // Light theme: one look for all of them (Send to auction's orange fades into its background).
+    // Dark keeps each button's own colours.
+    :host-context(body[data-theme="light"]) & {
+      background-color: rgba(var(--button-background), 1);
+      color: rgba(var(--button-color), 1);
+    }
+  }
+
   &.active {
     background: none;
     color: rgba(var(--highlight-text), 1);

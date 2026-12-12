@@ -29,6 +29,8 @@ import { CalcPipe } from '@/pipes/calculate.pipe';
 import { FormatCashPipe } from '@/pipes/format-cash.pipe';
 import { AddressPipe } from '@/pipes/address.pipe';
 import { VenueLogoComponent } from '@/components/venue-logo/venue-logo.component';
+import { GridDisplayToggleComponent } from '@/components/grid-display-toggle/grid-display-toggle.component';
+import { GridDisplayService } from '@/services/grid-display.service';
 
 import * as appStateSelectors from '@/state/app/app-state.selectors';
 import * as appStateActions from '@/state/app/app-state.actions';
@@ -64,6 +66,7 @@ const defaultActionState = {
     MarketSortsComponent,
     CommentsComponent,
     VenueLogoComponent,
+    GridDisplayToggleComponent,
 
     WeiToEthPipe,
     CalcPipe,
@@ -182,6 +185,7 @@ export class MarketComponent {
     private utilSvc: UtilService,
     private fb: FormBuilder,
     private route: ActivatedRoute,
+    public gridDisplay: GridDisplayService,
   ) {}
 
   /**

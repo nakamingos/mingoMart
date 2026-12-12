@@ -22,37 +22,8 @@ first and cancels its listing.
 - The market won't release a deposit until 5 blocks after it was made, so right after a listing the
   withdraw step has to wait out the cooldown first.
 
-**Simpler fallback:** a line under **Withdraw from escrow**: "To transfer or auction it, withdraw it
-first."
-
-## Warn smart-account wallets when they connect
-
-MetaMask can upgrade a wallet to a smart account (EIP-7702). That cripples it for Ethscriptions:
-
-- With MetaMask's **Added protection** ticked, MetaMask sends the transaction through its own
-  contract. The transaction succeeds, but the item doesn't move, because Ethscriptions only counts a
-  transfer sent straight from the owner to the recipient. The contract still records a deposit,
-  which the site now detects and clears.
-- Ethscriptions sent *to* a smart account can fail.
-
-The list, auction and escrow forms already warn smart-account users, with a help box explaining
-the problem and how to switch back.
-
-**Idea:** also tell them as soon as they connect: a notification that their wallet is a smart
-account, what that breaks for Ethscriptions, and how to switch back in MetaMask (account list → the
-three dots next to the account → Account details → Smart account;
-[MetaMask's guide](https://support.metamask.com/configure/accounts/switch-to-or-revert-from-a-smart-account/)).
-
-`Web3Service.isSmartAccount()` already does the check: a smart account's code starts with
-`0xef0100`, and the answer is cached per wallet.
-
-## Grid display toggles
-
-Two switches for the item grids (All, Listings, Auctions, Owned), remembered per browser:
-
-- **Show prices:** hide or show the price line under each tile (listing price, current bid or
-  reserve, and the USD value), for a cleaner view of just the art and item numbers.
-- **Spaced layout:** put gaps between the tiles instead of the current edge-to-edge grid.
+**Already in the code:** the depositor sees **Send to auction**, **Transfer** and (for other markets'
+escrow) **Sell on Mingo Mart** greyed out, each saying "Withdraw it from … first".
 
 ## Wallet activity on the Owned page
 
@@ -102,3 +73,14 @@ indexer's PNG optimizer takes about 7 seconds on any card that contains it, for 
 **Things to handle:**
 - Replace both copies with a clean, flat version, then optimize poster cards again in
   `ImageService.generateCollectionSocialImage`.
+
+## Check that withdrawing from other markets ends the listing
+
+The item page no longer offers **Delist from EtherPhunks/Floored**, only **Withdraw**, which
+nudges sellers to list on Mingo Mart afterwards. We expect both markets' withdraw functions
+(`withdrawPhunk`, `withdrawHash` and their batch versions) to cancel the seller's listing too, but
+haven't checked it: `scripts/fork-test-venue-escrows.ts` always delists before withdrawing.
+
+**Idea:** add a case to that fork test that withdraws a listed item and reads the listing back. If
+a listing survives the withdraw, it could come back to life when the seller deposits the item
+into that market again.

@@ -31,8 +31,6 @@ export interface ExternalEscrow {
   canWithdraw: boolean;
   /** Withdraw several items in one transaction. */
   canBatchWithdraw: boolean;
-  /** Cancel the venue's listing without withdrawing. */
-  canDelist: boolean;
   /** The venue holds sale proceeds that sellers claim themselves. */
   canClaimProceeds: boolean;
   /** Its listings can be bought from Mingo Mart (anyone's wallet calls the venue's contract). */
@@ -47,7 +45,6 @@ const MAINNET_ESCROWS: ExternalEscrow[] = [
     address: '0xd3418772623be1a3cc6b6d45cb46420cedd9154a',
     canWithdraw: true,
     canBatchWithdraw: true,
-    canDelist: true,
     canClaimProceeds: true,
     canBuy: true,
   },
@@ -56,7 +53,6 @@ const MAINNET_ESCROWS: ExternalEscrow[] = [
     address: '0x690d2bba571b9765e44951aca58aba44ca890af3',
     canWithdraw: true,
     canBatchWithdraw: true,
-    canDelist: true,
     canClaimProceeds: true,
     canBuy: true,
   },
@@ -65,7 +61,6 @@ const MAINNET_ESCROWS: ExternalEscrow[] = [
     address: '0x57b8792c775d34aa96092400983c3e112fcbc296',
     canWithdraw: true,
     canBatchWithdraw: true,
-    canDelist: false,
     canClaimProceeds: false,
   },
   {
@@ -73,7 +68,6 @@ const MAINNET_ESCROWS: ExternalEscrow[] = [
     address: '0xd729a94d6366a4feac4a6869c8b3573cee4701a9',
     canWithdraw: true,
     canBatchWithdraw: false,
-    canDelist: false,
     canClaimProceeds: false,
   },
   {
@@ -81,7 +75,6 @@ const MAINNET_ESCROWS: ExternalEscrow[] = [
     address: '0xc33f8610941be56fb0d84e25894c0d928cc97dde',
     canWithdraw: false,
     canBatchWithdraw: false,
-    canDelist: false,
     canClaimProceeds: false,
     note: 'Withdrawing from Ordex needs a signature from Ordex\'s own servers, which are offline.',
   },

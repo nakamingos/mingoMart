@@ -30,7 +30,8 @@ export class ThemeService {
       '--header-highlight': '255, 0, 140',
 
       '--header-text-active': '0, 0, 0',
-      '--header-highlight-active': '195, 255, 0'
+      '--header-highlight-active': '195, 255, 0',
+      '--claimed-color': '195, 255, 0'
     },
     light: {
       label: 'Light',
@@ -46,7 +47,8 @@ export class ThemeService {
       '--header-highlight': '195, 255, 0',
 
       '--header-text-active': '0, 0, 0',
-      '--header-highlight-active': '195, 255, 0'
+      '--header-highlight-active': '195, 255, 0',
+      '--claimed-color': '255, 0, 140'
     }
   }
 

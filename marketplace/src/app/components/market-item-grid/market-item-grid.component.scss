@@ -64,7 +64,8 @@
             z-index: 2;
 
             border: none;
-            box-shadow: 0 0 0 .3rem rgba(var(--background), 1);
+            // Black in both themes (dark tables: green, below); pink when checked
+            box-shadow: 0 0 0 .3rem rgba(var(--black), 1);
             background-color: rgba(var(--background), .3);
 
             width: 1.4rem;
@@ -314,4 +315,184 @@
 
 .item-link {
   text-decoration: none;
+}
+
+// The market toolbar's layouts (data-display) and what shows under each item. The grid is the
+// stylesheet's grid above; the large grid and mosaic have larger items.
+:host {
+  // Larger items (keep in step with normalMarketColumns)
+  &[data-display="large-grid"] {
+    grid-template-columns: repeat(9, calc(100% / 9));
+
+    &.narrow { grid-template-columns: repeat(6, calc(100% / 6)); }
+
+    @media (max-width: 1200px) {
+      grid-template-columns: repeat(7, calc(100% / 7));
+      &.narrow { grid-template-columns: repeat(5, calc(100% / 5)); }
+    }
+
+    @media (max-width: 1000px) {
+      grid-template-columns: repeat(6, calc(100% / 6));
+      &.narrow { grid-template-columns: repeat(4, calc(100% / 4)); }
+    }
+
+    @media (max-width: $mobile) {
+      grid-template-columns: repeat(3, calc(100% / 3));
+      &.narrow { grid-template-columns: repeat(3, calc(100% / 3)); }
+    }
+  }
+
+  // The large grid's sizes, with gaps between the items
+  &[data-display="mosaic"] {
+    --mosaic-columns: 9;
+    grid-template-columns: repeat(var(--mosaic-columns), minmax(0, 1fr));
+    column-gap: 1.2rem;
+
+    &.narrow { --mosaic-columns: 6; }
+
+    .item .labels-wrapper {
+      padding-bottom: 1.5rem;
+    }
+
+    &.hide-details {
+      row-gap: 1.2rem;
+    }
+
+    @media (max-width: 1200px) {
+      --mosaic-columns: 7;
+      &.narrow { --mosaic-columns: 5; }
+    }
+
+    @media (max-width: 1000px) {
+      --mosaic-columns: 6;
+      &.narrow { --mosaic-columns: 4; }
+    }
+
+    @media (max-width: $mobile) {
+      column-gap: .8rem;
+      --mosaic-columns: 3;
+      &.narrow { --mosaic-columns: 3; }
+
+      &.hide-details { row-gap: .8rem; }
+    }
+  }
+
+  // One row per item: image, number, then the price on the right
+  &[data-display="table"],
+  &[data-display="compact-table"] {
+    display: block;
+    --row-image: 6.4rem;
+    --row-padding: .6rem;
+    --row-font: 1.6rem;
+
+    .item {
+      border-bottom: .2rem solid rgba(var(--text-color), .08);
+
+      .item-link {
+        display: flex;
+        align-items: center;
+        gap: 1.5rem;
+        padding: var(--row-padding) 0;
+      }
+
+      .image-wrapper {
+        flex: none;
+        width: var(--row-image);
+      }
+
+      .rank-wrapper {
+        position: static;
+        flex: none;
+      }
+
+      .labels-wrapper {
+        flex: 1;
+        display: flex;
+        align-items: center;
+        gap: 2rem;
+        min-width: 0;
+        padding: 0 1rem 0 0;
+
+        .label {
+          display: flex;
+          gap: .8rem;
+          font-size: var(--row-font);
+          text-align: left;
+
+          app-venue-logo { margin: 0; }
+        }
+
+        p {
+          margin-left: auto;
+          display: flex;
+          justify-content: flex-end;
+          gap: 2rem;
+          font-size: var(--row-font);
+          text-align: right;
+
+          br { display: none; }
+
+          .eth { min-width: 10rem; }
+          .usd { min-width: 8rem; opacity: .6; }
+        }
+      }
+
+      &.more {
+        height: auto;
+        border-bottom: none;
+
+        .image-wrapper {
+          width: 100%;
+
+          button {
+            padding: 1.5rem;
+          }
+        }
+      }
+    }
+
+    // The checkbox sits on the right, over the price column's edge
+    &.selectable .item {
+      .labels-wrapper { padding-right: 4rem; }
+
+      .selector input + label:before {
+        top: 50%;
+        transform: translateY(-50%);
+
+        // Dark: green outline (black vanishes on the black page)
+        :host-context(body[data-theme="dark"]) & {
+          box-shadow: 0 0 0 .3rem rgba(var(--green), 1);
+        }
+      }
+    }
+
+    @media (max-width: $mobile) {
+      --row-font: 1.4rem;
+
+      .item .labels-wrapper {
+        gap: 1rem;
+
+        p {
+          gap: 1rem;
+
+          .eth { min-width: 0; }
+          .usd { min-width: 5.5rem; }
+        }
+      }
+    }
+  }
+
+  &[data-display="compact-table"] {
+    --row-image: 3.2rem;
+    --row-padding: .3rem;
+    --row-font: 1.4rem;
+  }
+}
+
+// Last, so no layout's own rules show what these hide
+:host {
+  &.hide-prices .item .labels-wrapper .price,
+  &.hide-details .item .labels-wrapper {
+    display: none;
+  }
 }

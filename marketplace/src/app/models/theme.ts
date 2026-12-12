@@ -11,6 +11,8 @@ export interface ThemeProperties {
   '--header-highlight': string;
   '--header-text-active': string;
   '--header-highlight-active': string;
+  /** Created rows in the transaction history: green in dark, pink in light */
+  '--claimed-color': string;
 };
 
 export interface ThemeStyles {

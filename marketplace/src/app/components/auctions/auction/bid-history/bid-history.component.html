@@ -21,9 +21,14 @@
 
             <div class="bid-item">
 
-              <app-address
-                [address]="bid.fromAddress"
-              />
+              <!-- The bidder's items in this collection (Owned), like the transaction history -->
+              @if (slug()) {
+                <a [routerLink]="['/', 'curated', slug(), 'market', 'owned']" [queryParams]="{ address: bid.fromAddress }">
+                  <app-address [address]="bid.fromAddress" />
+                </a>
+              } @else {
+                <app-address [address]="bid.fromAddress" />
+              }
 
               <div class="bid-amount-wrapper">
                 <span>Ξ{{ bid.amount | weiToEth }}</span>

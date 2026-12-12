@@ -155,7 +155,7 @@ export interface Notification {
   detail?: any;
   value?: number | null;
 
-  /** The other market an action was sent to (withdrawFromVenue, delistOnVenue, buyOnVenue, claimVenueProceeds). */
+  /** The other market an action was sent to (withdrawFromVenue, buyOnVenue, claimVenueProceeds). */
   venue?: EventVenue | null;
 }
 
@@ -180,7 +180,6 @@ export type TxFunction =
   | 'createBid'
   | 'settleAuction'
   | 'withdrawFromVenue'
-  | 'delistOnVenue'
   | 'buyOnVenue'
   | 'claimVenueProceeds'
   | 'clearStaleDeposit';

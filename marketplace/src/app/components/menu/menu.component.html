@@ -1,6 +1,13 @@
 <section #menuMain class="main" [style]="{ 'opacity': '0' }">
 
   @if (address$ | async; as address) {
+    @if (isSmartAccount$ | async) {
+      <div class="smart-account-note">
+        <p><strong>Your wallet is a smart account.</strong> MetaMask upgraded it (EIP-7702), and Ethscriptions you send from it may not move, while ones sent to it can fail.</p>
+        <p>To switch back in MetaMask: account list → the three dots next to the account → Account details → Smart account. <a href="https://support.metamask.com/configure/accounts/switch-to-or-revert-from-a-smart-account/" target="_blank" rel="noopener">MetaMask’s guide</a></p>
+      </div>
+    }
+
     <div class="user-actions">
       <button
         (click)="withdraw()"

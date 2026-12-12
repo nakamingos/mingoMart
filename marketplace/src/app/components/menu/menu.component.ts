@@ -92,6 +92,11 @@ export class MenuComponent {
   isMobile$ = this.store.select(appStateSelectors.selectIsMobile);
   hasWithdrawal$ = this.store.select(appStateSelectors.selectHasWithdrawal);
 
+  /** EIP-7702 smart accounts can't send Ethscriptions reliably: a standing note above the wallet's buttons */
+  isSmartAccount$ = this.address$.pipe(
+    switchMap((address) => address ? from(this.web3Svc.isSmartAccount(address)) : of(false)),
+  );
+
   venueLabel = getEventVenueLabel;
 
   /** Other markets where the wallet has unclaimed sale proceeds, in ETH. */

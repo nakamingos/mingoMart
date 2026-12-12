@@ -702,20 +702,6 @@ export class Web3Service {
     }
   }
 
-  /** Cancels the connected wallet's listing at another market, leaving the item in its escrow. */
-  async delistOnVenue(venue: ExternalEscrowVenue, hashId: string): Promise<string | undefined> {
-    const escrow = this.requireEscrow(venue, 'canDelist');
-    const id = hashId as `0x${string}`;
-    switch (venue) {
-      case 'etherphunks-market':
-        return this.writeVenueContract(escrow, etherPhunksMarketAbi, 'phunkNoLongerForSale', [id]);
-      case 'floored-market':
-        return this.writeVenueContract(escrow, flooredMarketAbi, 'hashNoLongerForSale', [id]);
-      default:
-        throw new Error(`Delisting on ${venue} is not supported`);
-    }
-  }
-
   /** Sale proceeds `address` can still claim from another market (0 if none or unsupported). */
   async getVenueProceeds(venue: ExternalEscrowVenue, address: string): Promise<bigint> {
     const escrow = getExternalEscrowByVenue(venue);

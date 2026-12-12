@@ -102,9 +102,7 @@
               (input)="bidError.set(null)"
             />
 
-            <div class="info">
-              <ng-template [ngTemplateOutlet]="questionMarkIcon" />
-            </div>
+            <!-- Help icon hidden until there's help to show (it never had any): questionMarkIcon below -->
           </div>
 
           <button
@@ -131,6 +129,7 @@
 
     <app-bid-history
       [auction]="auction"
+      [slug]="item.slug"
       [auctionBids]="auctionBids$ | async"
     />
   }
@@ -175,9 +174,6 @@
           [placeholder]="'Loading...'"
         />
 
-        <div class="info">
-          <ng-template [ngTemplateOutlet]="questionMarkIcon" />
-        </div>
       </div>
 
       <button

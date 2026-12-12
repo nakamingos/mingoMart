@@ -1,0 +1,67 @@
+@use '@scss/abstracts/variables' as *;
+
+:host {
+  display: flex;
+  align-items: center;
+}
+
+.wide,
+.narrow {
+  display: flex;
+  align-items: center;
+  gap: .4rem;
+}
+
+.narrow {
+  display: none;
+}
+
+@media (max-width: $mobile) {
+  .wide { display: none; }
+  .narrow { display: flex; }
+}
+
+button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  width: 3.6rem;
+  height: 3.6rem;
+  padding: 0;
+  margin: 0;
+
+  border: none;
+  background: none;
+  color: rgba(var(--text-color), .5);
+  cursor: pointer;
+
+  &:hover:not(:disabled) {
+    color: rgba(var(--text-color), 1);
+  }
+
+  // Tables: shown on, but not a choice
+  &:disabled {
+    cursor: default;
+    opacity: .5;
+  }
+
+  &.active {
+    background-color: rgba(var(--text-color), .12);
+    color: rgba(var(--highlight-text), 1);
+
+    :host-context(body[data-theme="light"]) & {
+      color: rgba(var(--highlight), 1);
+    }
+  }
+}
+
+// The 7×7 icons at 2×, drawn in the button's colour
+.icon {
+  display: block;
+  width: 14px;
+  height: 14px;
+  background-color: currentColor;
+  mask: var(--icon) 0 0 / 100% 100% no-repeat;
+  image-rendering: pixelated;
+}

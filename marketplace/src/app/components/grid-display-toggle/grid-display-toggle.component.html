@@ -1,0 +1,68 @@
+<!-- Wider screens: a button per layout, then details and prices -->
+<div class="wide" role="group" aria-label="Layout">
+  @for (option of options; track option.display) {
+    <button
+      type="button"
+      [class.active]="gridDisplay.display() === option.display"
+      [attr.aria-pressed]="gridDisplay.display() === option.display"
+      [attr.aria-label]="option.label"
+      [title]="option.label"
+      (click)="gridDisplay.setDisplay(option.display)">
+
+      <i class="icon" [style.--icon]="'url(/buttons/' + option.icon + ')'"></i>
+    </button>
+  }
+
+  <button
+    type="button"
+    class="details"
+    [class.active]="gridDisplay.detailsVisible()"
+    [attr.aria-pressed]="gridDisplay.detailsVisible()"
+    [disabled]="gridDisplay.isTable()"
+    aria-label="Show item details"
+    [title]="gridDisplay.isTable() ? tableNote : gridDisplay.showDetails() ? 'Hide item numbers and details' : 'Show item numbers and details'"
+    (click)="gridDisplay.toggleDetails()">
+
+    <i class="icon" style="--icon: url(/buttons/number_7px.bmp)"></i>
+  </button>
+
+  <button
+    type="button"
+    class="prices"
+    [class.active]="gridDisplay.pricesVisible()"
+    [attr.aria-pressed]="gridDisplay.pricesVisible()"
+    [disabled]="gridDisplay.isTable()"
+    aria-label="Show prices"
+    [title]="gridDisplay.isTable() ? tableNote : gridDisplay.showPrices() ? 'Hide prices' : 'Show prices'"
+    (click)="gridDisplay.togglePrices()">
+
+    <i class="icon" style="--icon: url(/buttons/money_7px.bmp)"></i>
+  </button>
+</div>
+
+<!-- Phones: one button steps through the layouts, the other through details and prices -->
+<div class="narrow">
+  @let current = currentOption();
+  <button
+    type="button"
+    class="active"
+    [attr.aria-label]="'Layout: ' + current.label + '. Change layout'"
+    [title]="current.label + ' (tap for ' + nextOption().label + ')'"
+    (click)="gridDisplay.cycleDisplay()">
+
+    <i class="icon" [style.--icon]="'url(/buttons/' + current.icon + ')'"></i>
+  </button>
+
+  @let showing = gridDisplay.pricesVisible() ? 'prices' : gridDisplay.detailsVisible() ? 'details' : 'none';
+  <button
+    type="button"
+    class="details"
+    [class.active]="showing !== 'none'"
+    [disabled]="gridDisplay.isTable()"
+    [attr.aria-label]="showing === 'prices' ? 'Showing details and prices. Hide prices' : showing === 'details' ? 'Showing details. Hide details' : 'Show details and prices'"
+    [title]="gridDisplay.isTable() ? tableNote : showing === 'prices' ? 'Details and prices' : showing === 'details' ? 'Details only' : 'No details'"
+    (click)="gridDisplay.cycleDetails()">
+
+    <i class="icon" [style.--icon]="showing === 'prices' ? 'url(/buttons/money_7px.bmp)' : 'url(/buttons/number_7px.bmp)'"></i>
+  </button>
+</div>

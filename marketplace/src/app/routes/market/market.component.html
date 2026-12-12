@@ -32,6 +32,7 @@
                   [hasRanks]="isWalletPage || $safeNavigationMigration((activeCollection$ | async)?.rarity) !== 'none'"
                   [sortOptions]="isWalletPage ? walletSorts : null"
                 />
+                <app-grid-display-toggle />
               </div>
 
               <div class="right">
@@ -58,6 +59,13 @@
                     )
                   ) {
                     <div class="select-buttons">
+                      <button
+                        class="select"
+                        (click)="setSelectActive()"
+                        [class.active]="selectMultipleActive">
+
+                        Select
+                      </button>
                       @if (selectMultipleActive && marketType === 'owned') {
                         <button
                           class="all-none"
@@ -67,13 +75,6 @@
                           all
                         </button>
                       }
-                      <button
-                        class="select"
-                        (click)="setSelectActive()"
-                        [class.active]="selectMultipleActive">
-
-                        Select
-                      </button>
                     </div>
                   }
                 }
@@ -143,6 +144,9 @@
               [defaultBackground]="gridCollection?.defaultBackground"
               [total]="marketItemData.total"
               [screenFitCount]="gridCollection?.supply"
+              [display]="gridDisplay.display()"
+              [showPrices]="gridDisplay.pricesVisible()"
+              [showDetails]="gridDisplay.detailsVisible()"
               [selectAll]="selectAll"
               [walletAddress]="(walletAddress$ | async)"
               [selectable]="

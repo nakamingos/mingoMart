@@ -9,7 +9,7 @@ import { WaIntersectionObserver } from '@ng-web-apis/intersection-observer';
 
 import { GlobalState, TraitFilter } from '@/models/global-state';
 import { MarketType } from '@/models/market.state';
-import { ViewType } from '@/models/view-types';
+import { GridDisplay, ViewType } from '@/models/view-types';
 import { MarketItem } from '@/models/db';
 
 import { DataService } from '@/services/data.service';
@@ -53,6 +53,9 @@ import * as marketStateActions from '@/state/market/market-state.actions';
     '[class.selectable]': 'selectable',
     '[class]': 'viewType',
     '[class.narrow]': 'narrow',
+    '[class.hide-prices]': '!showPrices',
+    '[class.hide-details]': '!showDetails',
+    '[attr.data-display]': 'display',
     '[style.--fit-columns]': 'fitColumns',
     '[style.--fit-columns-mobile]': 'fitColumnsMobile',
     '[style.grid-template-columns]': 'screenColumnsTemplate()',
@@ -92,6 +95,15 @@ export class MarketItemGridComponent implements OnChanges, AfterViewInit, OnDest
   @Input() screenFitCount?: number;
 
   @Input() defaultBackground?: string | null;
+
+  /**
+   * Market page grids: the layout picked in the toolbar. Unset is the stylesheet's grid, the same
+   * as 'grid'.
+   */
+  @Input() display: GridDisplay | null = null;
+  @Input() showPrices: boolean = true;
+  /** Everything under each item: number, venue logo, price */
+  @Input() showDetails: boolean = true;
 
   @Input() showLabels: boolean = true;
   @Input() traitFilters!: TraitFilter | null;
@@ -148,9 +160,18 @@ export class MarketItemGridComponent implements OnChanges, AfterViewInit, OnDest
     window.removeEventListener('resize', this.onWindowResize);
   }
 
-  /** The stylesheet's column count for market grids at this screen width (keep in step with the .scss) */
+  /**
+   * The stylesheet's column count for market grids at this screen width (keep in step with the
+   * .scss): the grid (and grids without a layout), or the large grid
+   */
   private normalMarketColumns(): number {
     const width = window.innerWidth;
+    if (this.display === 'large-grid') {
+      if (width <= 800) return 3;
+      if (width <= 1000) return this.narrow ? 4 : 6;
+      if (width <= 1200) return this.narrow ? 5 : 7;
+      return this.narrow ? 6 : 9;
+    }
     if (width <= 800) return 4;
     if (width <= 1000) return this.narrow ? 7 : 10;
     if (width <= 1200) return this.narrow ? 9 : 12;
@@ -162,7 +183,9 @@ export class MarketItemGridComponent implements OnChanges, AfterViewInit, OnDest
     const count = this.screenFitCount ?? 0;
     const host = this.el.nativeElement as HTMLElement;
     const main = host.closest('main');
-    if (this.viewType !== 'market' || count <= 0 || !main) {
+    // Only the two gapless grids grow their items to fit the screen; the other layouts are set sizes
+    const fits = !this.display || this.display === 'grid' || this.display === 'large-grid';
+    if (this.viewType !== 'market' || !fits || count <= 0 || !main) {
       this.screenColumns.set(null);
       return;
     }
@@ -221,7 +244,7 @@ export class MarketItemGridComponent implements OnChanges, AfterViewInit, OnDest
       this.updateFitColumns();
     }
 
-    if (changes.screenFitCount || changes.narrow || changes.viewType || changes.marketItemData) {
+    if (changes.screenFitCount || changes.narrow || changes.viewType || changes.marketItemData || changes.display || changes.showPrices || changes.showDetails) {
       // After the items render, so they can be measured
       setTimeout(() => this.updateScreenColumns());
     }

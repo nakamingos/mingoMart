@@ -187,6 +187,31 @@ section {
       }
     }
 
+    // Above the wallet's buttons while the wallet is a smart account; everything below moves down
+    .smart-account-note {
+      margin-bottom: 1rem;
+      padding: 1rem;
+      border: .3rem solid rgba(var(--highlight), 1);
+
+      p {
+        margin: 0 0 .8rem;
+        font-size: 1.3rem;
+        line-height: 1.4;
+
+        &:last-child { margin-bottom: 0; }
+      }
+
+      strong {
+        color: inherit;
+        font-weight: 700;
+      }
+
+      a {
+        color: inherit;
+        text-decoration: underline;
+      }
+    }
+
     .user-actions {
       margin-bottom: 1rem;
       display: flex;

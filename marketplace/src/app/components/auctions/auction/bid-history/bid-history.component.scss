@@ -69,6 +69,12 @@
 
       eth-address {}
 
+      // The bidder's link keeps the address's own look
+      > a {
+        color: inherit;
+        text-decoration: none;
+      }
+
       .bid-amount-wrapper {
 
         display: flex;

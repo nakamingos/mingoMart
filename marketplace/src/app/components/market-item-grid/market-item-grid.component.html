@@ -137,11 +137,11 @@
             ) {
               @if (!marketItem.listing && (marketItem.externalListing?.bundleSize ?? 1) > 1) {
                 <!-- Listed with other items in one vault: the price is for all of them -->
-                <p i18n>Bundle</p>
+                <p class="price" i18n>Bundle</p>
               } @else if (marketItem.listing ?? marketItem.externalListing; as listing) {
-                <p i18n>
-                  {{ (listing.minValue | weiToEth) | number : '1.0-5' }}Ξ<br />
-                  ${{ ((listing.minValue | weiToEth) * ((usd$ | async) || 0)) | formatCash }}
+                <p class="price" i18n>
+                  <span class="eth">{{ (listing.minValue | weiToEth) | number : '1.0-5' }}Ξ</span><br />
+                  <span class="usd">${{ ((listing.minValue | weiToEth) * ((usd$ | async) || 0)) | formatCash }}</span>
                 </p>
               }
             }
@@ -155,9 +155,9 @@
                 <!-- Before the first bid, the reserve (if any) is what it will take -->
                 @let showReserve = auction.amount === '0' && !!auction.reservePrice && auction.reservePrice !== '0';
                 @let price = showReserve ? auction.reservePrice : auction.amount;
-                <p i18n>
-                  @if (showReserve) {Reserve }{{ (price | weiToEth) | number : '1.0-5' }}Ξ<br />
-                  ${{ ((price | weiToEth) * ((usd$ | async) || 0)) | formatCash }}
+                <p class="price" i18n>
+                  <span class="eth">@if (showReserve) {Reserve }{{ (price | weiToEth) | number : '1.0-5' }}Ξ</span><br />
+                  <span class="usd">${{ ((price | weiToEth) * ((usd$ | async) || 0)) | formatCash }}</span>
                 </p>
               }
             }

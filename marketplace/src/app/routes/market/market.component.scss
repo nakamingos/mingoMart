@@ -93,6 +93,17 @@
         background-color: rgba(var(--green), 1);
         color: rgba(var(--black), 1);
       }
+
+      // Light: pink where dark has green (green vanishes on the light background)
+      :host-context(body[data-theme="light"]) & {
+        border-color: rgba(var(--highlight), 1);
+        color: rgba(var(--highlight), 1);
+
+        &.all {
+          background-color: rgba(var(--highlight), 1);
+          color: rgba(var(--black), 1);
+        }
+      }
     }
 
     &.active {
@@ -129,6 +140,9 @@
 
     .left {
       order: 2;
+      display: flex;
+      align-items: center;
+      gap: 1.5rem;
     }
 
     .right {
@@ -245,6 +259,13 @@
       .left {
         order: 0;
         width: 100%;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        row-gap: 1rem;
+
+        app-grid-display-toggle {
+          margin-left: auto;
+        }
       }
 
       .right {

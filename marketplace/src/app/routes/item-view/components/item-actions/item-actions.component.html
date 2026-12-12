@@ -2,6 +2,12 @@
   @if (item(); as item) {
     @if (item.isSupported && !disabled()) {
 
+      <!-- In escrow (ours or another market's) for this wallet: what it could do once it's back in
+           the wallet shows greyed out, saying where to withdraw it from -->
+      @let isDepositor = (item.prevOwner | lowercase) === (address | lowercase);
+      @let withdrawFrom = (web3Svc.hasMarket && item.isEscrowed && isDepositor) ? 'escrow'
+        : (item.escrowVenue && isDepositor) ? venueLabel(item.escrowVenue) : null;
+
       <!-- Remint button -->
       <!-- @if (chainId === 11155111 && isDev) {
         <button class="remint" (click)="remintItem()">
@@ -21,6 +27,8 @@
           @if (actionsState().auction) {
             <ng-container *ngTemplateOutlet="auctionForm; context:{ $implicit: item }" />
           }
+        } @else if (withdrawFrom) {
+          <ng-container *ngTemplateOutlet="needsWithdraw; context:{ $implicit: 'Send to auction', from: withdrawFrom, class: 'send-to-auction-button' }" />
         }
       }
 
@@ -59,6 +67,8 @@
         @if (actionsState().sell) {
           <ng-container *ngTemplateOutlet="sellForm; context:{ $implicit: item }" />
         }
+      } @else if (web3Svc.hasMarket && item.escrowVenue && withdrawFrom) {
+        <ng-container *ngTemplateOutlet="needsWithdraw; context:{ $implicit: 'Sell on Mingo Mart', from: withdrawFrom, class: 'sell' }" />
       }
 
       <!-- Escrow actions (Send) -->
@@ -97,12 +107,6 @@
       <!-- Other markets' escrow: only the depositor can act, from their own wallet -->
       @if (item.escrowVenue && (item.prevOwner | lowercase) === (address | lowercase)) {
         @if (venueEscrow(item.escrowVenue); as escrow) {
-          @if (escrow.canDelist && item.externalListing) {
-            <button class="sell" (click)="delistOnVenue()">
-              <span>Delist from {{ venueLabel(escrow.venue) }}</span>
-              <ng-container *ngTemplateOutlet="pending; context:{ $implicit: 'delistOnVenue' }" />
-            </button>
-          }
           @if (escrow.canWithdraw && (venueWithdrawEnabled$ | async)) {
             <button class="withdraw" (click)="withdrawFromVenue()">
               <span>Withdraw from {{ venueLabel(escrow.venue) }}</span>
@@ -141,6 +145,8 @@
         @if (actionsState().transfer) {
           <ng-container *ngTemplateOutlet="transferForm; context:{ $implicit: item }" />
         }
+      } @else if (withdrawFrom) {
+        <ng-container *ngTemplateOutlet="needsWithdraw; context:{ $implicit: 'Transfer', from: withdrawFrom, class: 'transfer' }" />
       }
 
       <!-- Bridge button -->
@@ -259,6 +265,14 @@
       </button>
     </div>
   </div>
+</ng-template>
+
+<!-- An action the item can't take until it's withdrawn -->
+<ng-template #needsWithdraw let-label let-from="from" let-class="class">
+  <button type="button" [class]="class + ' needs-withdraw'" disabled>
+    <span>{{ label }}</span>
+    <span class="note">Withdraw it from {{ from }} first</span>
+  </button>
 </ng-template>
 
 <!-- Sell Form -->

@@ -734,13 +734,6 @@ export class ItemActionsComponent {
     await this.sendVenueTransaction('withdrawFromVenue', item, () => this.web3Svc.withdrawFromVenue(venue, [item.hashId]));
   }
 
-  /** Cancels the item's listing at the other market holding it; the item stays in that escrow. */
-  async delistOnVenue(): Promise<void> {
-    const item = this.item();
-    const venue = item.escrowVenue as ExternalEscrowVenue;
-    await this.sendVenueTransaction('delistOnVenue', item, () => this.web3Svc.delistOnVenue(venue, item.hashId));
-  }
-
   /**
    * Buys the item's listing on another market (EtherPhunks) from the connected wallet. That
    * market's contract doesn't check the item is still deposited for the seller, so ownership is
@@ -758,7 +751,7 @@ export class ItemActionsComponent {
   }
 
   private async sendVenueTransaction(
-    fn: 'withdrawFromVenue' | 'delistOnVenue' | 'buyOnVenue',
+    fn: 'withdrawFromVenue' | 'buyOnVenue',
     item: MarketItem,
     send: () => Promise<string | undefined>,
     value: number | null = null,
